@@ -31,6 +31,7 @@ static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;   /* state + control 
 static int g_state = 0;          /* 0 never started, 1 running, 2 exited */
 static int g_ctrl = -1;
 static int g_socks = 0;          /* cached SOCKS port */
+static int g_exit = 0;           /* tor_run_main's result once it has returned */
 static tor_main_configuration_t *g_cfg = NULL;
 static char *g_argv[32];
 static int g_argc = 0;
@@ -41,8 +42,9 @@ static void set_err(char **err, const char *m) {
 
 static void *tor_thread(void *arg) {
   (void)arg;
-  tor_run_main(g_cfg);
+  int rc = tor_run_main(g_cfg);
   pthread_mutex_lock(&g_lock);
+  g_exit = rc;
   g_state = 2;
   if (g_ctrl >= 0) { close(g_ctrl); g_ctrl = -1; }
   g_socks = 0;
@@ -74,7 +76,15 @@ int zios_tor_start(const char *data_dir, char **err) {
   add_arg("--ClientOnly"); add_arg("1");
   add_arg("--AvoidDiskWrites"); add_arg("1");
   add_arg("--DisableSignalHandlers"); add_arg("1");   /* the app owns the process's signals */
-  add_arg("--Log"); add_arg("err stderr");
+  /* notices go to <data_dir>/tor.log (new each launch): Email Debug Log shows its last lines */
+  {
+    char logf[1200];
+    snprintf(logf, sizeof logf, "%s/tor.log", data_dir);
+    unlink(logf);
+    char spec[1300];
+    snprintf(spec, sizeof spec, "notice file %s", logf);
+    add_arg("--Log"); add_arg(spec);
+  }
   add_arg("--ClientUseIPv6"); add_arg("1");
   g_argv[g_argc] = NULL;
 
@@ -170,4 +180,12 @@ int zios_tor_socks_port(void) {
   }
   pthread_mutex_unlock(&g_lock);
   return port;
+}
+
+int zios_tor_state(int *exit_code) {
+  pthread_mutex_lock(&g_lock);
+  int s = g_state;
+  if (exit_code) *exit_code = g_exit;
+  pthread_mutex_unlock(&g_lock);
+  return s;
 }

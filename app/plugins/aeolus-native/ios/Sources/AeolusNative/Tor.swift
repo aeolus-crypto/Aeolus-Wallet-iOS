@@ -58,6 +58,22 @@ enum TorService {
         return p > 0 && p < 65536 ? UInt16(p) : nil
     }
 
+    /// For Email Debug Log: state, progress, SOCKS port and the last lines of tor's own log
+    /// (relay and directory notices; no wallet data).
+    static var diagnostics: String {
+        var code: Int32 = 0
+        let st = zios_tor_state(&code)
+        let state = st == 0 ? "never started" : st == 1 ? "running" : "exited (code \(code))"
+        var out = "Tor: \(state) · status=\(status) progress=\(progress)% socks=\(socksPort.map { String($0) } ?? "none")"
+        if let d = try? String(contentsOf: dataDir.appendingPathComponent("tor.log"), encoding: .utf8) {
+            let lines = d.split(separator: "\n").suffix(40)
+            out += "\n" + lines.joined(separator: "\n")
+        } else {
+            out += "\n(no tor.log)"
+        }
+        return out
+    }
+
     static func isOnion(_ host: String?) -> Bool { host?.lowercased().hasSuffix(".onion") ?? false }
 }
 

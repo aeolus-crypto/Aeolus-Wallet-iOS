@@ -151,6 +151,8 @@ int zios_tor_start(const char* data_dir, char** err);
 int zios_tor_bootstrap(void);
 /* tor's SOCKS port on 127.0.0.1, or 0 when it is not known yet. */
 int zios_tor_socks_port(void);
+/* 0 never started, 1 running, 2 exited (*exit_code = tor_run_main's result). */
+int zios_tor_state(int* exit_code);
 
 #ifdef __cplusplus
 }
