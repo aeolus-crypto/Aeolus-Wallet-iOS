@@ -37,6 +37,9 @@
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>
 		<false/>
+		<!-- the built-in Tor's local forwarder for .onion nodes (http://127.0.0.1:port) -->
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
 		<key>NSExceptionDomains</key>
 		<dict>
 			<key>node.lateo.dev</key>

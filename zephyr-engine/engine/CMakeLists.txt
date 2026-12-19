@@ -20,6 +20,7 @@ find_package(OpenSSL REQUIRED)
 
 add_library(zephyr_engine STATIC
   zephyr_ios.cpp
+  zephyr_ios_tor.c
   zephyr_ios_wallet.cpp
   zephyr_ios_selftest.cpp
   zephyr_ios_diag.cpp
@@ -37,7 +38,7 @@ target_compile_definitions(zephyr_engine PRIVATE ZIOS_SOURCES="${ZIOS_SOURCES}")
 # on arm64, so templates instantiated here with hidden visibility (epee's portable storage) got
 # their own typeid(section), and every nested kv section failed to open on iOS (keys loaded as
 # zeros: "file ... does not correspond to ... .keys"). Linux compares type names, so it passed.
-target_compile_options(zephyr_engine PRIVATE -include map)
+target_compile_options(zephyr_engine PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-include map>)
 target_include_directories(zephyr_engine PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}
   ${ZEPHYR_CPP}/src

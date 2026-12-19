@@ -602,8 +602,15 @@ public enum AeolusBackground {
         var syncFailed = false
         if !stopper.isStopped {
             do {
-                try NodeAllowlist.check(node)   // same host rule as the foreground wallet
-                try Engine.check { zios_wallet_set_daemon(h, node, "", "", $0) }
+                // same host rule as the foreground wallet; a .onion node goes through the built-in Tor
+                let daemon = try NodeAllowlist.dial(node).absoluteString
+                if TorService.isOnion(host) {
+                    // a woken app starts Tor from its cache: give it up to 20 s before the first request
+                    var waited = 0
+                    while TorService.status != "ON" && waited < 20 && !stopper.isStopped { sleep(1); waited += 1 }
+                    BgLog.add("tor \(TorService.status) after \(waited) s")
+                }
+                try Engine.check { zios_wallet_set_daemon(h, daemon, "", "", $0) }
                 let r = try Engine.json { zios_wallet_sync(h, $0) }
                 if let d = (r["daemonHeight"] as? NSNumber)?.int64Value, d > 0 { daemonHeight = d }
                 syncNote = "\((r["fetched"] as? NSNumber)?.int64Value ?? 0) new blocks"
@@ -661,8 +668,9 @@ public enum AeolusBackground {
 
     /// Chain height from the node (get_block_count), nil when it does not answer in time.
     static func nodeHeight(_ node: String) -> UInt64? {
-        guard let base = try? NodeAllowlist.check(node) else { return nil }
-        var req = URLRequest(url: base.appendingPathComponent("json_rpc"), timeoutInterval: 8)
+        guard let base = try? NodeAllowlist.dial(node) else { return nil }
+        let onion = TorService.isOnion(URL(string: node)?.host)
+        var req = URLRequest(url: base.appendingPathComponent("json_rpc"), timeoutInterval: onion ? 40 : 8)
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = Data(#"{"jsonrpc":"2.0","id":"0","method":"get_block_count"}"#.utf8)
@@ -682,7 +690,7 @@ public enum AeolusBackground {
             }
             sem.signal()
         }.resume()
-        _ = sem.wait(timeout: .now() + 10)
+        _ = sem.wait(timeout: .now() + (onion ? 45 : 10))
         session.invalidateAndCancel()
         return box.value
     }

@@ -40,7 +40,7 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
         "warmUp", "open", "setDaemon", "setListener", "sync", "stopSyncing", "createKeys", "restoreKeys",
         "createSubaddress", "getPrices", "getTxHistory", "getBalances", "validateAddress", "getReserveInfo",
         "enrollSendPin", "authorizeSend", "prepareTxs", "relayPrepared", "discardPrepared", "rescanWallet",
-        "closeWallet", "wipe", "httpPost",
+        "closeWallet", "wipe", "httpPost", "torStart", "torStatus",
         "startBackgroundSync", "stopBackgroundSync", "setPaymentAlerts", "getBgLog"
     ].map { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
 
@@ -122,7 +122,7 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
         let timeout = Double(max(1000, min(call.getInt("timeoutMs") ?? 12000, 60000))) / 1000
         Task {
             do {
-                var req = URLRequest(url: try NodeAllowlist.check(url), timeoutInterval: timeout)
+                var req = URLRequest(url: try NodeAllowlist.dial(url), timeoutInterval: timeout)
                 req.httpMethod = "POST"
                 req.setValue("application/json", forHTTPHeaderField: "Content-Type")
                 req.httpBody = Data(body.utf8)
@@ -135,6 +135,22 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
             } catch {
                 call.reject(Self.msg(error))
             }
+        }
+    }
+
+    // MARK: - built-in Tor (.onion nodes)
+
+    /// Starts the built-in Tor (once per launch) and returns at once: {status: OFF | STARTING | ON}.
+    @objc func torStart(_ call: CAPPluginCall) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let s = TorService.start()
+            call.resolve(["status": s, "progress": TorService.progress])
+        }
+    }
+
+    @objc func torStatus(_ call: CAPPluginCall) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            call.resolve(["status": TorService.status, "progress": TorService.progress])
         }
     }
 
@@ -325,8 +341,10 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func authorizeSend(_ call: CAPPluginCall) {
-        let pin = call.getString("pin") ?? ""
-        keysQ.async { call.resolve(Self.authResult(NativeAuth.authorize(pin: pin))) }
+        let pin = call.getString("pin") ?? "", bio = call.getBool("bio") ?? false
+        keysQ.async {
+            call.resolve(Self.authResult(bio ? NativeAuth.authorizeBio() : NativeAuth.authorize(pin: pin)))
+        }
     }
 
     private static func authResult(_ r: NativeAuth.Result) -> [String: Any] {
@@ -583,8 +601,9 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
         if url.isEmpty {
             try Engine.check { zios_wallet_set_daemon(w, nil, nil, nil, $0) }
         } else {
-            try NodeAllowlist.check(url)
-            try Engine.check { zios_wallet_set_daemon(w, url, user, pass, $0) }
+            // a .onion node: the engine talks to the local Tor forwarder (http://127.0.0.1:<port>)
+            let daemon = try NodeAllowlist.dial(url).absoluteString
+            try Engine.check { zios_wallet_set_daemon(w, daemon, user, pass, $0) }
             AeolusBackground.rememberNode(url)   // background runs use the node the user is on
         }
     }

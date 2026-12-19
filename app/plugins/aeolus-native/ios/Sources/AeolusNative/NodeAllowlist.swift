@@ -4,7 +4,9 @@ import Foundation
 /// Keep in sync with BUILTIN_NODES and with the Android plugin's NODE_HOSTS.
 enum NodeAllowlist {
     static let hosts: Set<String> = [
-        "node.lateo.dev", "remote-node.zephyrprotocol.com", "nodes.hashvault.pro"
+        "node.lateo.dev", "remote-node.zephyrprotocol.com", "nodes.hashvault.pro",
+        // Aeolus.Onion (Tor hidden service); always reached through the built-in Tor
+        "aeolusapp73rry66dbykwbigrkxtreexlqckguc3n5ityz2znnrrlqyd.onion"
     ]
 
     /// Returns the URL if it is http(s) to an allowed node host without user info, else throws.
@@ -17,7 +19,22 @@ enum NodeAllowlist {
             throw Engine.Failure(message: "bad url")
         }
         guard hosts.contains(host) else { throw Engine.Failure(message: "node not allowed: \(host)") }
+        if TorService.isOnion(host) && scheme != "http" { throw Engine.Failure(message: "bad url") }
         return u
+    }
+
+    /// The URL to actually connect to: the node itself, or for a .onion node the same path on the
+    /// local Tor forwarder (http://127.0.0.1:<port>/...), starting the built-in Tor if needed.
+    static func dial(_ url: String) throws -> URL {
+        let u = try check(url)
+        guard TorService.isOnion(u.host) else { return u }
+        let base = try OnionForwarder.localBase(host: u.host ?? "", port: u.port ?? 80)
+        var c = URLComponents(url: u, resolvingAgainstBaseURL: false)
+        c?.scheme = "http"
+        c?.host = base.host
+        c?.port = base.port
+        guard let out = c?.url else { throw Engine.Failure(message: "bad url") }
+        return out
     }
 }
 

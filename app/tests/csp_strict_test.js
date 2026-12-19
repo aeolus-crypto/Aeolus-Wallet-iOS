@@ -1,6 +1,6 @@
 // Run: JSDOM_DIR=<path to jsdom> node csp_strict_test.js <www/index.html> <strict index.html> <aeolus-handlers.js> <aeolus-app.js>
 // Behaviour test for csp_strict.py output: every compiled handler makes the same calls as the
-// original inline code, and the run-time dispatcher allows only the four page shapes.
+// original inline code, and the run-time dispatcher allows only the five page shapes.
 const fs = require('fs');
 const { JSDOM } = require(process.env.JSDOM_DIR || 'jsdom');
 
@@ -28,6 +28,7 @@ function stubWindow(win, log) {
   };
   win.copyTxidFromRow = function (e) { log.push('copyTxidFromRow(Event)'); e.stopPropagation(); };
   win.wipeWallet = function () { log.push('wipeWallet()'); };
+  win.histSub = function (v) { log.push('histSub(' + JSON.stringify(v) + ')'); };
 }
 
 // A) static handlers: compiled vs original inline code, element by element (same order of elements)
@@ -51,7 +52,7 @@ for (let i = 0; i < elsA.length; i++) {
   }
 }
 
-// B) run-time markup: the four shapes work; anything else is ignored
+// B) run-time markup: the five shapes work; anything else is ignored
 const C = new JSDOM('<div id="box"></div>', { runScripts: 'outside-only' });
 const logC = [];
 stubWindow(C.window, logC);
@@ -60,6 +61,7 @@ const box = C.window.document.getElementById('box');
 box.innerHTML =
   '<button id="f" onclick="selectFiat(\'EUR\')">EUR</button>' +
   '<button id="p" onclick="changeTxPage(-1)">prev</button>' +
+  '<button id="h" onclick="histSub(\'ZSD\')">ZSD</button>' +
   '<div class="tr" id="row" onclick="expandTx(this)"><span id="in">x</span>' +
   '<button id="cp" onclick="copyTxidFromRow(event)">copy</button></div>' +
   '<button id="bad1" onclick="wipeWallet()">x</button>' +
@@ -68,6 +70,7 @@ box.innerHTML =
 const click = (id) => { logC.length = 0; C.window.document.getElementById(id).dispatchEvent(new C.window.MouseEvent('click', { bubbles: true })); return logC.join(' '); };
 ok(click('f') === 'selectFiat("EUR")', 'selectFiat(\'EUR\')');
 ok(click('p') === 'changeTxPage(-1)', 'changeTxPage(-1)');
+ok(click('h') === 'histSub("ZSD")', 'histSub(\'ZSD\')');
 ok(click('in') === 'expandTx(<row>)', 'click inside a row expands it (this = row): ' + logC.join(' '));
 ok(click('cp') === 'copyTxidFromRow(Event)', 'copy button stops the row from toggling: ' + logC.join(' '));
 ok(click('bad1') === '', 'a function outside the list is not called');

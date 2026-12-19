@@ -77,6 +77,14 @@ static int make_fixture(const char* dir) {
 int main(int argc, char** argv) {
   setvbuf(stdout, NULL, _IONBF, 0);   /* nothing lost if the process crashes */
   if (argc == 3 && strcmp(argv[1], "--make-fixture") == 0) return make_fixture(argv[2]);
+  /* links the built-in Tor (libtor + libevent): every symbol it needs must resolve too */
+  if (argc == 3 && strcmp(argv[1], "--tor-link-check") == 0) {
+    char* e = NULL;
+    int rc = zios_tor_start(argv[2], &e);
+    printf("tor start %d %s bootstrap %d socks %d\n", rc, e ? e : "", zios_tor_bootstrap(), zios_tor_socks_port());
+    zios_free(e);
+    return 0;
+  }
   const char* dir = argc > 1 ? argv[1] : "/tmp";
   const char* fixture = argc > 2 && argv[2][0] ? argv[2] : NULL;
   int level = argc > 3 ? atoi(argv[3]) : 1;
