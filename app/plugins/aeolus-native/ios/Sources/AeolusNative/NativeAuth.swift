@@ -19,6 +19,10 @@ enum NativeAuth {
     private static let window: TimeInterval = 180
     private static let lock = NSLock()
     private static var authUntil: Date = .distantPast
+    /// Face ID / Touch ID on the send review (v1.1): a prompt opened as "Confirm send" whose Secure
+    /// Enclave signature verified arms ONE grant for 60 s; authorizeSend({bio:true}) spends it.
+    private static var bioGrantUntil: Date = .distantPast
+    private static let bioGrantWindow: TimeInterval = 60
 
     enum Result {
         case ok
@@ -126,6 +130,25 @@ enum NativeAuth {
         return ok ? .ok : .fail(reason: "error", retryMs: nil)
     }
 
+    /// Called by the shell only after Biometric.prompt(reason: "Confirm send") returned .ok.
+    static func armBioGrant() {
+        lock.lock(); defer { lock.unlock() }
+        bioGrantUntil = Date().addingTimeInterval(bioGrantWindow)
+    }
+
+    /// The send PIN's stand-in after a verified Face ID / Touch ID: same 180 s window as a PIN.
+    /// Needs an enrolled send PIN and no PIN lock-out, and uses up the grant either way.
+    static func authorizeBio() -> Result {
+        lock.lock(); defer { lock.unlock() }
+        let granted = Date() < bioGrantUntil
+        bioGrantUntil = .distantPast
+        if let l = lockedFor() { return .fail(reason: "locked", retryMs: l) }
+        guard keychain.getString("verifier") != nil else { return .fail(reason: "enroll", retryMs: nil) }
+        guard granted, Biometric.enabled else { return .fail(reason: "bio", retryMs: nil) }
+        authUntil = Date().addingTimeInterval(window)
+        return .ok
+    }
+
     static func authorize(pin: String) -> Result {
         lock.lock(); defer { lock.unlock() }
         if let l = lockedFor() { return .fail(reason: "locked", retryMs: l) }
@@ -151,6 +174,7 @@ enum NativeAuth {
     static func disarm() {
         lock.lock(); defer { lock.unlock() }
         authUntil = .distantPast
+        bioGrantUntil = .distantPast
     }
 
     /// Wallet wipe: forget the send PIN too.
@@ -159,6 +183,7 @@ enum NativeAuth {
         keychain.clear()
         PepperWrap.reset(.native)
         authUntil = .distantPast
+        bioGrantUntil = .distantPast
     }
 }
 

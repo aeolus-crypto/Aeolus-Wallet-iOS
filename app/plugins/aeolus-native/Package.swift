@@ -25,6 +25,7 @@ let package = Package(
             resources: [.copy("Resources/cacert.pem")],
             linkerSettings: [
                 .linkedLibrary("c++"),
+                .linkedLibrary("z"),   // the built-in Tor (in ZephyrIOS) uses zlib
                 .linkedFramework("Security"),
                 .linkedFramework("LocalAuthentication"),
                 .linkedFramework("MessageUI"),

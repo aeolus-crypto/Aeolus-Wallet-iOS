@@ -63,10 +63,23 @@ enum Biometric {
         SecItemDelete(q as CFDictionary)
     }
 
-    enum Outcome { case ok, failed, invalidated }
+    enum Outcome { case ok, failed, cancelled, invalidated }
+
+    /// "Face ID" or "Touch ID" (the page's own words say "fingerprint", as on Android); nil without either.
+    static var name: String? {
+        let c = LAContext()
+        var e: NSError?
+        _ = c.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &e)
+        switch c.biometryType {
+        case .faceID: return "Face ID"
+        case .touchID: return "Touch ID"
+        default: return nil
+        }
+    }
 
     /// Shows Face ID / Touch ID and proves it with a Secure Enclave signature. Calls back on main.
-    static func prompt(_ done: @escaping (Outcome) -> Void) {
+    /// reason: the line shown in the prompt ("Unlock Aeolus", "Confirm send").
+    static func prompt(reason: String = "Unlock Aeolus", _ done: @escaping (Outcome) -> Void) {
         let finish: (Outcome) -> Void = { o in DispatchQueue.main.async { done(o) } }
         guard enabled, available else { finish(.failed); return }
         let ctx = LAContext()
@@ -79,7 +92,7 @@ enum Biometric {
                 kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
                 kSecReturnRef as String: true,
                 kSecUseAuthenticationContext as String: ctx,
-                kSecUseOperationPrompt as String: "Unlock Aeolus"
+                kSecUseOperationPrompt as String: reason
             ]
             var ref: CFTypeRef?
             let st = SecItemCopyMatching(q as CFDictionary, &ref)
@@ -89,6 +102,7 @@ enum Biometric {
                 finish(.invalidated)
                 return
             }
+            if st == errSecUserCanceled { finish(.cancelled); return }   // "Use PIN" or Cancel
             guard st == errSecSuccess, let r = ref, CFGetTypeID(r) == SecKeyGetTypeID() else { finish(.failed); return }
             let key = r as! SecKey
             var challenge = [UInt8](repeating: 0, count: 32)

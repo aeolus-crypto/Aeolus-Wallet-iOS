@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
 <title>Aeolus</title>
 <meta name="theme-color" content="#080B14">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://api.frankfurter.dev; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://api.frankfurter.dev https://open.er-api.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <script src="qrcode.min.js"></script>
 <style>
 /* system fonts used — no network request */
@@ -30,6 +30,25 @@ body{display:flex;justify-content:center;align-items:center;font-family:var(--fo
 #app::before{content:'';position:absolute;inset:0;background-image:linear-gradient(rgba(124,92,252,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(124,92,252,0.03) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0}
 
 .page{position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden;background:var(--bg0);z-index:1}
+
+/* v1.1: no text can be selected or long-press copied anywhere; Copy buttons still use the clipboard. */
+*,*::before,*::after{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+/* Only what you type in a box can be selected/pasted (needed to paste addresses). */
+input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+/* v1.1: compact seed words, one line each ("1 abbey"), so all 25 + the Copy button fit */
+#sh-seed .sh{overflow-y:auto;max-height:92vh}
+.sg{gap:6px}
+.sg .sw{display:flex;align-items:baseline;gap:5px;padding:5px 6px;text-align:left;border-radius:9px;min-width:0}
+.sg .snum{font-size:10px;color:var(--muted);flex-shrink:0;min-width:14px;text-align:right}
+.sg .stxt{font-size:12px;font-weight:600;letter-spacing:-0.2px;white-space:nowrap;overflow:visible;min-width:0}
+#sh-seed .sh{padding-top:14px}
+#sh-seed h2{margin-bottom:6px !important}
+#sh-seed .card{padding:9px 12px;margin-bottom:10px !important}
+#sh-seed .card p{font-size:12px;line-height:1.4}
+#sh-seed .sp2{height:12px}
+/* v1.1: number pad fields, no spinner arrows */
+input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+input[type=number]{-moz-appearance:textfield}
 .page.hidden{display:none}
 #page-home,#page-history,#page-settings,#page-node,#page-swap{padding-bottom:56px}
 #nav-home{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
@@ -166,6 +185,38 @@ textarea{resize:none;line-height:1.65}
 #netdot::after{content:'';position:absolute;top:-14px;right:-14px;bottom:-14px;left:-14px;border-radius:50%}
 
 /* Bottom sheets */
+/* v1.1 */
+/* Narrow phones / large text: asset names stay on one line, numbers never wrap */
+#home-assets .tr{gap:clamp(8px,3.2vw,14px)}
+#home-assets .tr > div:nth-child(2){min-width:0;flex:1 1 auto}
+#home-assets .tr > div:nth-child(2) > div:first-child{white-space:nowrap;overflow:hidden}
+#home-assets .tr > div:last-child{flex-shrink:0;max-width:58%}
+#home-assets .tr > div:last-child > div{white-space:nowrap}
+#home-assets .tr img{width:clamp(36px,11vw,48px) !important;height:auto !important}
+/* Transaction rows (Recent + History): title and amount never overlap on narrow screens */
+#recent-txs .tr > div:first-child > div:nth-child(2) > div:first-child,#all-txs .tr > div:first-child > div:nth-child(2) > div:first-child{overflow:hidden;white-space:nowrap;min-width:0}
+#recent-txs .tr > div:first-child > div:last-child > div:first-child,#all-txs .tr > div:first-child > div:last-child > div:first-child{font-size:clamp(11.5px,3.9vw,15px) !important;white-space:nowrap}
+#recent-txs .tr > div:first-child,#all-txs .tr > div:first-child{gap:clamp(8px,3vw,12px) !important}
+/* Balance card: tighter on short screens */
+#home-scroll #tot-label{margin-bottom:calc(4px + var(--t)*0.0222) !important}
+#home-scroll #tot-sub{margin-top:calc(4px + var(--t)*0.0222) !important;min-height:0 !important}
+#home-scroll #tot-dots{margin-top:calc(6px + var(--t)*0.0222) !important}
+#total-bal{font-size:clamp(28px,min(11vw,6.4vh),52px) !important}
+/* Last resort (set by _fitHome): hide what still doesn't fit */
+#page-home.fit1 #tot-sub{display:none}
+#page-home.tight #home-assets .tr{padding-top:1px !important;padding-bottom:1px !important}
+#page-home.tight #home-scroll .ca{margin-top:6px !important;padding-top:10px !important;padding-bottom:10px !important}
+#page-home.tight #home-assets{padding-top:6px !important}
+#page-home.tight #home-recent{padding-top:2px !important}
+#page-home.tight #home-scroll .home-h{margin-bottom:4px !important}
+#page-home.tight #recent-txs .tr > div:first-child{padding-top:3px !important;padding-bottom:3px !important}
+#page-home.fit2 #home-recent{display:none}
+
+/* Status dot: 40px tap target */
+#netdot{cursor:pointer;position:relative}
+#netdot::after{content:'';position:absolute;top:-14px;right:-14px;bottom:-14px;left:-14px;border-radius:50%}
+
+/* Bottom sheets */
 .so{position:absolute;inset:0;background:rgba(8,11,20,0.85);z-index:200;display:none;align-items:flex-end;backdrop-filter:blur(8px)}
 .so.open{display:flex}
 .sh{background:var(--bg1);border-radius:32px 32px 0 0;border-top:1px solid var(--border);padding:24px 24px 44px;width:100%;max-height:92vh;overflow-y:auto;animation:su 0.3s cubic-bezier(.4,0,.2,1)}
@@ -213,7 +264,7 @@ textarea{resize:none;line-height:1.65}
 @keyframes pulse{0%{opacity:1}50%{opacity:0.4}100%{opacity:1}}
 
 /* Toast */
-#toast{position:absolute;bottom:120px;left:50%;transform:translateX(-50%);background:var(--bg2);border:1px solid var(--border2);border-radius:14px;padding:12px 22px;font-size:13px;font-weight:600;white-space:nowrap;z-index:999;opacity:0;transition:opacity 0.25s,transform 0.25s;pointer-events:none;transform:translateX(-50%) translateY(6px)}
+#toast{position:absolute;bottom:120px;left:50%;transform:translateX(-50%);background:var(--bg2);border:1px solid var(--border2);border-radius:14px;padding:12px 18px;font-size:13px;font-weight:600;white-space:normal;overflow-wrap:anywhere;text-align:center;line-height:1.4;width:max-content;max-width:calc(100% - 32px);box-sizing:border-box;z-index:999;opacity:0;transition:opacity 0.25s,transform 0.25s;pointer-events:none;transform:translateX(-50%) translateY(6px)}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
 /* Loading overlay */
@@ -240,6 +291,15 @@ textarea{resize:none;line-height:1.65}
 .ab-x{background:none;border:none;color:var(--muted);font-size:18px;padding:6px 8px;cursor:pointer}
 .ab-btn{position:absolute;right:12px;top:50%;transform:translateY(-50%);background:var(--dim);border:1px solid var(--border);border-radius:10px;padding:7px 9px;cursor:pointer;display:flex;align-items:center}
 #sh-book{z-index:260}
+/* v1.1: balance card dots, History filter chips */
+.hf-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:0 24px 8px;flex-shrink:0}
+.hf-chip,.hf-pill{background:var(--bg1);border:1px solid var(--bg2);color:var(--light);border-radius:999px;font-family:var(--font);font-weight:600;cursor:pointer;text-align:center;white-space:nowrap}
+.hf-chip{padding:8px 2px;font-size:12.5px}
+.hf-chip.on,.hf-pill.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.hf-sub{display:flex;justify-content:center;gap:8px;padding:0 24px 12px;flex-shrink:0}
+.hf-pill{flex:0 0 72px;padding:7px 0;font-size:12px}
+.hf-pill.wide{flex-basis:96px}
+.hf-pill.fill{flex:1 1 0;min-width:0}
 </style>
 
 <style id="native-scan-css">
@@ -370,7 +430,7 @@ textarea{resize:none;line-height:1.65}
 
     <div id="restore-height-wrap" style="display:none;margin-bottom:20px">
       <div class="label">Block Height</div>
-      <input id="imp-restore-height" type="number" placeholder="e.g. 750000" min="0" style="margin-bottom:6px">
+      <input id="imp-restore-height" type="number" inputmode="numeric" pattern="[0-9]*" placeholder="e.g. 750000" min="0" style="margin-bottom:6px">
       <div style="font-size:11px;color:var(--muted)">Enter the block height when your wallet was created. Skips older blocks for much faster sync.</div>
     </div>
 
@@ -418,7 +478,7 @@ textarea{resize:none;line-height:1.65}
     <div class="skel skel-card"></div>
     <div class="skel skel-card"></div>
   </div>
-  <div class="scroll" id="home-scroll" style="padding-bottom:8px;overflow-x:hidden;overflow-y:auto;display:flex;flex-direction:column;justify-content:space-between">
+  <div class="scroll" id="home-scroll" style="padding-bottom:8px;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between">
     <!-- Portfolio header + status line -->
     <div id="home-head">
     <div style="padding:6px 24px 0;display:flex;justify-content:space-between;align-items:center">
@@ -434,9 +494,10 @@ textarea{resize:none;line-height:1.65}
     </div>
     </div>
     <!-- Total balance card -->
-    <div style="margin:20px 24px 0" class="ca">
-      <div class="label" style="color:rgba(255,255,255,0.65);margin-bottom:8px;font-size:12px;text-align:center">Total Balance</div>
-      <div style="font-size:clamp(34px,11vw,52px);font-weight:800;letter-spacing:-2px;line-height:1;text-align:center;cursor:pointer;user-select:none" id="total-bal" onclick="toggleHideBal()" title="Tap to hide or show balances">$0.00</div>
+    <div style="margin:20px 24px 0" class="ca" id="tot-card">
+      <div class="label" style="color:rgba(255,255,255,0.65);margin-bottom:8px;font-size:12px;text-align:center" id="tot-label">Total Balance</div>
+      <div style="font-size:clamp(34px,11vw,52px);font-weight:800;letter-spacing:-2px;line-height:1;text-align:center;cursor:pointer;user-select:none;white-space:nowrap" id="total-bal" onclick="if(!_totSwiped) toggleHideBal()" title="Tap to hide or show balances">$0.00</div>
+      <div style="display:none;font-size:12px;color:rgba(255,255,255,0.65);text-align:center;margin-top:8px;min-height:16px;line-height:1.5;white-space:pre-line" id="tot-sub"></div>
     </div>
     <div id="home-assets" style="padding:24px 24px 0">
       <!-- Sync state elements (hidden, updated by JS) -->
@@ -449,7 +510,7 @@ textarea{resize:none;line-height:1.65}
       <span id="sync-blocks" style="display:none"></span>
       <span id="sync-elapsed" style="display:none"></span>
       <div class="home-h" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h2 style="font-size:16px">Assets</h2><div style="font-size:11px;color:var(--muted)" id="syncinfo"></div></div>
-      <div class="tr"><img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTYiIGhlaWdodD0iOTYiIHZpZXdCb3g9IjAgMCA5NiA5NiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGNpcmNsZSBjeD0iNDgiIGN5PSI0OCIgcj0iNDgiIGZpbGw9IiMyODI1NTQiLz4KPGcgY2xpcC1wYXRoPSJ1cmwoI2NsaXAwXzI1XzIzOSkiPgo8cGF0aCBkPSJNMzggMzJINjhMNTQuOSA0NS4zOTNINjUuNUw2MC41IDUwLjUwNDhINDkuOUw0MS43IDU4Ljg4ODJINjNMNTggNjRIMjhMNDEuMiA1MC41MDQ4SDMwLjVMMzUuNSA0NS4zOTNINDYuMkw1NC4zIDM3LjExMThIMzNMMzggMzJaIiBmaWxsPSIjRjVGNUZBIi8+CjwvZz4KPGRlZnM+CjxjbGlwUGF0aCBpZD0iY2xpcDBfMjVfMjM5Ij4KPHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjMyIiBmaWxsPSJ3aGl0ZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjggMzIpIi8+CjwvY2xpcFBhdGg+CjwvZGVmcz4KPC9zdmc+Cgo=" style="width:48px;height:48px;flex-shrink:0;display:block"><div style="flex:1"><div style="font-size:15px;font-weight:700">Zephyr</div><div style="font-size:12px;color:#7C5CFC;font-weight:600;margin-top:2px">ZEPH</div></div><div style="text-align:right"><div style="font-size:15px;font-weight:700;font-family:var(--mono)" id="b-zph">0.000000</div><div style="font-size:12px;color:var(--muted);font-family:var(--mono)" id="u-zph">$0.00</div></div></div>
+      <div class="tr"><img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTYiIGhlaWdodD0iOTYiIHZpZXdCb3g9IjAgMCA5NiA5NiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGNpcmNsZSBjeD0iNDgiIGN5PSI0OCIgcj0iNDgiIGZpbGw9IiMyODI1NTQiLz4KPGcgY2xpcC1wYXRoPSJ1cmwoI2NsaXAwXzI1XzIzOSkiPgo8cGF0aCBkPSJNMzggMzJINjhMNTQuOSA0NS4zOTNINjUuNUw2MC41IDUwLjUwNDhINDkuOUw0MS43IDU4Ljg4ODJINjNMNTggNjRIMjhMNDEuMiA1MC41MDQ4SDMwLjVMMzUuNSA0NS4zOTNINDYuMkw1NC4zIDM3LjExMThIMzNMMzggMzJaIiBmaWxsPSIjRjVGNUZBIi8+CjwvZz4KPGRlZnM+CjxjbGlwUGF0aCBpZD0iY2xpcDBfMjVfMjM5Ij4KPHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjMyIiBmaWxsPSJ3aGl0ZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjggMzIpIi8+CjwvY2xpcFBhdGg+CjwvZGVmcz4KPC9zdmc+Cgo=" style="width:48px;height:48px;flex-shrink:0;display:block"><div style="flex:1"><div style="font-size:15px;font-weight:700">Zephyr</div><div style="font-size:12px;color:#7C5CFC;font-weight:600;margin-top:2px">ZPH</div></div><div style="text-align:right"><div style="font-size:15px;font-weight:700;font-family:var(--mono)" id="b-zph">0.000000</div><div style="font-size:12px;color:var(--muted);font-family:var(--mono)" id="u-zph">$0.00</div></div></div>
       <div class="tr"><img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTYiIGhlaWdodD0iOTYiIHZpZXdCb3g9IjAgMCA5NiA5NiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGNpcmNsZSBjeD0iNDgiIGN5PSI0OCIgcj0iNDgiIGZpbGw9IiMyODI1NTQiLz4KPGcgY2xpcC1wYXRoPSJ1cmwoI2NsaXAwX3pzZCkiPgo8cGF0aCBkPSJNMzggMzJINjhMNTQuOSA0NS4zOTNINjUuNUw2MC41IDUwLjUwNDhINDkuOUw0MS43IDU4Ljg4ODJINjNMNTggNjRIMjhMNDEuMiA1MC41MDQ4SDMwLjVMMzUuNSA0NS4zOTNINDYuMkw1NC4zIDM3LjExMThIMzNMMzggMzJaIiBmaWxsPSIjRjVGNUZBIi8+CjwvZz4KPGNpcmNsZSBjeD0iNzYiIGN5PSI3NiIgcj0iMTQiIGZpbGw9IiMzMUJCODEiIHN0cm9rZT0iI0Y1RjVGQSIgc3Ryb2tlLXdpZHRoPSIyIi8+Cjx0ZXh0IHg9Ijc2IiB5PSI4MS41IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0iQXJpYWwgQmxhY2ssQXJpYWwsc2Fucy1zZXJpZiIgZm9udC13ZWlnaHQ9IjkwMCIgZm9udC1zaXplPSIxNiIgZmlsbD0iI0Y1RjVGQSI+JDwvdGV4dD4KPGRlZnM+CjxjbGlwUGF0aCBpZD0iY2xpcDBfenNkIj4KPHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjMyIiBmaWxsPSJ3aGl0ZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjggMzIpIi8+CjwvY2xpcFBhdGg+CjwvZGVmcz4KPC9zdmc+" style="width:52px;height:52px;flex-shrink:0;display:block"><div style="flex:1"><div style="font-size:15px;font-weight:700">Zephyr Stable Dollar</div><div style="font-size:12px;color:#3EEDBF;font-weight:600;margin-top:2px">ZSD</div></div><div style="text-align:right"><div style="font-size:15px;font-weight:700;font-family:var(--mono)" id="b-zsd">0.000000</div><div style="font-size:12px;color:var(--muted);font-family:var(--mono)" id="u-zsd">$0.00</div></div></div>
       <div class="tr"><img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTYiIGhlaWdodD0iOTYiIHZpZXdCb3g9IjAgMCA5NiA5NiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGNpcmNsZSBjeD0iNDgiIGN5PSI0OCIgcj0iNDgiIGZpbGw9IiMyODI1NTQiLz4KPGcgY2xpcC1wYXRoPSJ1cmwoI2NsaXAwX3pycykiPgo8cGF0aCBkPSJNMzggMzJINjhMNTQuOSA0NS4zOTNINjUuNUw2MC41IDUwLjUwNDhINDkuOUw0MS43IDU4Ljg4ODJINjNMNTggNjRIMjhMNDEuMiA1MC41MDQ4SDMwLjVMMzUuNSA0NS4zOTNINDYuMkw1NC4zIDM3LjExMThIMzNMMzggMzJaIiBmaWxsPSIjRjVGNUZBIi8+CjwvZz4KPGNpcmNsZSBjeD0iNzYiIGN5PSI3NiIgcj0iMTQiIGZpbGw9IiNFQjQ2MzQiIHN0cm9rZT0iI0Y1RjVGQSIgc3Ryb2tlLXdpZHRoPSIyIi8+Cjx0ZXh0IHg9Ijc2IiB5PSI4MS41IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0iQXJpYWwgQmxhY2ssQXJpYWwsc2Fucy1zZXJpZiIgZm9udC13ZWlnaHQ9IjkwMCIgZm9udC1zaXplPSIxNiIgZmlsbD0iI0Y1RjVGQSI+UjwvdGV4dD4KPGRlZnM+CjxjbGlwUGF0aCBpZD0iY2xpcDBfenJzIj4KPHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjMyIiBmaWxsPSJ3aGl0ZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjggMzIpIi8+CjwvY2xpcFBhdGg+CjwvZGVmcz4KPC9zdmc+" style="width:52px;height:52px;flex-shrink:0;display:block"><div style="flex:1"><div style="font-size:15px;font-weight:700">Zephyr Reserve Share</div><div style="font-size:12px;color:#FF5370;font-weight:600;margin-top:2px">ZRS</div></div><div style="text-align:right"><div style="font-size:15px;font-weight:700;font-family:var(--mono)" id="b-zrs">0.000000</div><div style="font-size:12px;color:var(--muted);font-family:var(--mono)" id="u-zrs">$0.00</div></div></div>
       <div class="tr"><img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTYiIGhlaWdodD0iOTYiIHZpZXdCb3g9IjAgMCA5NiA5NiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGNpcmNsZSBjeD0iNDgiIGN5PSI0OCIgcj0iNDgiIGZpbGw9IiMyODI1NTQiLz4KPGcgY2xpcC1wYXRoPSJ1cmwoI2NsaXAwX3p5cykiPgo8cGF0aCBkPSJNMzggMzJINjhMNTQuOSA0NS4zOTNINjUuNUw2MC41IDUwLjUwNDhINDkuOUw0MS43IDU4Ljg4ODJINjNMNTggNjRIMjhMNDEuMiA1MC41MDQ4SDMwLjVMMzUuNSA0NS4zOTNINDYuMkw1NC4zIDM3LjExMThIMzNMMzggMzJaIiBmaWxsPSIjRjVGNUZBIi8+CjwvZz4KPGNpcmNsZSBjeD0iNzYiIGN5PSI3NiIgcj0iMTQiIGZpbGw9IiMzNDlFRUIiIHN0cm9rZT0iI0Y1RjVGQSIgc3Ryb2tlLXdpZHRoPSIyIi8+Cjx0ZXh0IHg9Ijc2IiB5PSI4MS41IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0iQXJpYWwgQmxhY2ssQXJpYWwsc2Fucy1zZXJpZiIgZm9udC13ZWlnaHQ9IjkwMCIgZm9udC1zaXplPSIxNiIgZmlsbD0iI0Y1RjVGQSI+WTwvdGV4dD4KPGRlZnM+CjxjbGlwUGF0aCBpZD0iY2xpcDBfenlzIj4KPHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjMyIiBmaWxsPSJ3aGl0ZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjggMzIpIi8+CjwvY2xpcFBhdGg+CjwvZGVmcz4KPC9zdmc+" style="width:52px;height:52px;flex-shrink:0;display:block"><div style="flex:1"><div style="font-size:15px;font-weight:700">Zephyr Yield Share</div><div style="font-size:12px;color:#38BDF8;font-weight:600;margin-top:2px">ZYS</div></div><div style="text-align:right"><div style="font-size:15px;font-weight:700;font-family:var(--mono)" id="b-zys">0.000000</div><div style="font-size:12px;color:var(--muted);font-family:var(--mono)" id="u-zys">$0.00</div></div></div>
@@ -478,14 +539,14 @@ textarea{resize:none;line-height:1.65}
 
     <div class="sw-field">
       <div class="sw-lbl">From Asset</div>
-      <div class="sw-sel" onclick="swToggle('from')"><img id="sw-from-ico" alt=""><div class="sw-txt" id="sw-from-txt">Zephyr<span>ZEPH</span></div><div class="sw-caret"></div></div>
+      <div class="sw-sel" onclick="swToggle('from')"><img id="sw-from-ico" alt=""><div class="sw-txt" id="sw-from-txt">Zephyr<span>ZPH</span></div><div class="sw-caret"></div></div>
       <div class="sw-menu" id="sw-from-menu" style="display:none"></div>
     </div>
 
     <div class="sw-field">
       <div class="sw-lbl" id="sw-amt-lbl">From Amount (Avail: 0.00)</div>
       <div style="position:relative">
-        <input id="sw-amt" type="text" inputmode="decimal" pattern="[0-9]*[.]?[0-9]*" enterkeyhint="done" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Enter amount" oninput="swOnAmt(this)" style="padding-right:96px">
+        <input id="sw-amt" type="number" inputmode="decimal" step="any" min="0" enterkeyhint="done" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Enter amount" oninput="swOnAmt(this)" style="padding-right:96px">
         <button class="sw-max" onclick="swMax()">MAX</button>
       </div>
     </div>
@@ -498,7 +559,7 @@ textarea{resize:none;line-height:1.65}
 
     <div class="sw-field">
       <div class="sw-lbl">To Amount</div>
-      <input id="sw-to-amt" type="text" inputmode="decimal" pattern="[0-9]*[.]?[0-9]*" enterkeyhint="done" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Enter amount" oninput="swOnToAmt(this)">
+      <input id="sw-to-amt" type="number" inputmode="decimal" step="any" min="0" enterkeyhint="done" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Enter amount" oninput="swOnToAmt(this)">
     </div>
 
     <div class="sw-field">
@@ -518,7 +579,7 @@ textarea{resize:none;line-height:1.65}
       <div class="sw-row"><span>You Get at Spot</span><span id="sw-get-spot">—</span></div>
       <div class="sw-row"><span>You Get at 24h Average</span><span id="sw-get-ma">—</span></div>
       <div class="sw-row"><span>Reserve Ratio (Spot / 24h)</span><span id="sw-rr">—</span></div>
-      <div class="sw-row"><span>Conversion Fee</span><span id="sw-i-fee">ZEPH</span></div>
+      <div class="sw-row"><span>Conversion Fee</span><span id="sw-i-fee">ZPH</span></div>
       <div class="sw-row"><span>Unlock Time</span><span>~20m</span></div>
     </div>
 
@@ -549,15 +610,13 @@ textarea{resize:none;line-height:1.65}
     <button class="pill active" id="sort-newest" onclick="setTxSort('newest',this)">Newest first</button>
     <button class="pill" id="sort-oldest" onclick="setTxSort('oldest',this)">Oldest first</button>
   </div>
-  <div style="padding:0 24px 12px;flex-shrink:0;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch">
-    <button class="pill active" onclick="filterTx('all',this)">All</button>
-    <button class="pill" onclick="filterTx('in',this)">Received</button>
-    <button class="pill" onclick="filterTx('out',this)">Sent</button>
-    <button class="pill" onclick="filterTx('ZPH',this)">ZEPH</button>
-    <button class="pill" onclick="filterTx('ZSD',this)">ZSD</button>
-    <button class="pill" onclick="filterTx('ZRS',this)">ZRS</button>
-    <button class="pill" onclick="filterTx('ZYS',this)">ZYS</button>
+  <div class="hf-row">
+    <button class="hf-chip on" id="hf-all" onclick="histMain('all')">All</button>
+    <button class="hf-chip" id="hf-type" onclick="histMain('type')">Type ▾</button>
+    <button class="hf-chip" id="hf-asset" onclick="histMain('asset')">Asset ▾</button>
+    <button class="hf-chip" id="hf-swap" onclick="histMain('swap')">Swap</button>
   </div>
+  <div class="hf-sub" id="hf-sub" style="display:none"></div>
   <div class="scroll" style="padding:0 24px 16px"><div id="all-txs"><div style="font-size:13px;color:var(--muted);text-align:center;padding:40px 0">No transactions yet</div></div></div>
 </div>
 
@@ -588,7 +647,7 @@ textarea{resize:none;line-height:1.65}
     <div id="rescan-panel" style="display:none;background:var(--dim2);border:1px solid var(--border);border-radius:var(--rsm);padding:16px;margin-bottom:4px">
       <div class="label" style="margin-bottom:8px">Scan from block height</div>
       <div style="font-size:12px;line-height:1.45;color:var(--yellow);margin-bottom:10px">⚠️ Funds you received <b>before</b> this block won't show after the rescan. Use your wallet's start block (filled in) or "From block 0". If sync is only stuck, tap the status dot on Home and use <b>Refresh</b> instead.</div>
-      <input id="rescan-height" type="number" placeholder="e.g. 753400" style="margin-bottom:12px">
+      <input id="rescan-height" type="number" inputmode="numeric" pattern="[0-9]*" placeholder="e.g. 753400" style="margin-bottom:12px">
       <div style="display:flex;gap:8px">
         <button class="btn btn-p" style="flex:1;padding:12px" onclick="doRescanHeight()">Scan from height</button>
         <button class="btn btn-s" style="flex:1;padding:12px" onclick="doRescan(true)">From block 0</button>
@@ -645,8 +704,8 @@ textarea{resize:none;line-height:1.65}
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
     </div>
     <div class="sp3"></div>
-    <div style="font-size:11px;color:var(--muted);text-align:center">Aeolus · ZEPH · ZSD · ZRS · ZYS</div>
-    <div id="app-version" style="font-size:11px;color:var(--muted);text-align:center;margin-top:4px">Aeolus v1.0</div>
+    <div style="font-size:11px;color:var(--muted);text-align:center">Aeolus · ZPH · ZSD · ZRS · ZYS</div>
+    <div id="app-version" style="font-size:11px;color:var(--muted);text-align:center;margin-top:4px">Aeolus v1.2</div>
   </div>
 </div>
 
@@ -712,6 +771,21 @@ textarea{resize:none;line-height:1.65}
           </div>
         </div>
       </div>
+      <div class="node-card card" id="nc-4" onclick="selectAndSaveNode('http://aeolusapp73rry66dbykwbigrkxtreexlqckguc3n5ityz2znnrrlqyd.onion:17767',4)" style="cursor:pointer;padding:14px 16px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+          <div style="min-width:0;flex:1">
+            <div style="display:flex;align-items:center;gap:8px">
+              <div style="font-size:13px;font-weight:700">Aeolus.Onion</div>
+              <span style="font-size:9px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;background:rgba(99,72,255,0.15);color:var(--accent);border-radius:6px;padding:2px 7px">TOR</span>
+            </div>
+            <div style="font-size:11px;color:var(--muted);font-family:var(--mono);margin-top:3px;overflow-wrap:anywhere;word-break:break-all;line-height:1.4">aeolusapp73rry66dbykwbigrkxtreexlqckguc3n5ityz2znnrrlqyd.onion:17767</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+            <span style="font-size:11px;color:var(--muted);font-family:var(--mono)" id="ping-4">—</span>
+            <div class="nd" id="dot-4"></div>
+          </div>
+        </div>
+      </div>
 
     </div>
 
@@ -720,6 +794,23 @@ textarea{resize:none;line-height:1.65}
       <button class="btn btn-p" style="flex:1" onclick="autoPick()">Auto Pick Best</button>
     </div>
     <div id="node-test" style="margin-top:14px;font-size:13px;text-align:center;font-family:var(--mono)"></div>
+  </div>
+</div>
+
+<div class="so" id="sh-tor">
+  <div class="sh" style="position:relative">
+    <button class="shx" onclick="torNoteCancel()">✕</button>
+    <div class="shdl"></div>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+      <h2 style="margin:0">Connecting over Tor</h2>
+      <span style="font-size:9px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;background:rgba(99,72,255,0.15);color:var(--accent);border-radius:6px;padding:2px 7px">TOR</span>
+    </div>
+    <div style="font-size:14px;line-height:1.5;color:var(--light);margin-bottom:8px">Aeolus.Onion connects through Tor, which is built into Aeolus. The first connection takes a little longer, usually 10–60 seconds.</div>
+    <div style="font-size:12px;line-height:1.5;color:var(--muted);margin-bottom:18px">Keep the app open while it connects. Syncing over Tor is also slower than a regular node. No extra app is needed.</div>
+    <div style="display:flex;gap:10px">
+      <button class="btn btn-s" style="flex:1" onclick="torNoteCancel()">Cancel</button>
+      <button class="btn btn-p" style="flex:1" onclick="torNoteContinue()">Continue</button>
+    </div>
   </div>
 </div>
 
@@ -763,7 +854,7 @@ textarea{resize:none;line-height:1.65}
 
     <div class="label">Select Asset</div>
     <div style="display:flex;gap:8px;margin-bottom:20px;overflow-x:auto;scrollbar-width:none">
-      <button class="pill active" onclick="selAsset('ZPH',this)">ZEPH</button>
+      <button class="pill active" onclick="selAsset('ZPH',this)">ZPH</button>
       <button class="pill" onclick="selAsset('ZSD',this)">ZSD</button>
       <button class="pill" onclick="selAsset('ZRS',this)">ZRS</button>
       <button class="pill" onclick="selAsset('ZYS',this)">ZYS</button>
@@ -780,7 +871,7 @@ textarea{resize:none;line-height:1.65}
 
     <div class="label">Amount</div>
     <div style="position:relative;margin-bottom:6px">
-      <input id="send-amt" type="text" inputmode="decimal" pattern="[0-9]*[.]?[0-9]*" enterkeyhint="done" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="0.000000" oninput="amtClean(this);_sendMax=null" style="padding-right:64px">
+      <input id="send-amt" type="number" inputmode="decimal" step="any" min="0" enterkeyhint="done" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="0.000000" oninput="amtClean(this);_sendMax=null" style="padding-right:64px">
       <button onclick="maxAmt()" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:var(--accent);color:#fff;border:none;border-radius:8px;padding:5px 10px;font-size:11px;font-weight:700;cursor:pointer;font-family:var(--font)">MAX</button>
     </div>
     <div style="font-size:12px;color:var(--muted);margin-bottom:20px" id="send-avail">Available: 0.000000</div>
@@ -808,6 +899,8 @@ textarea{resize:none;line-height:1.65}
       <div class="pd" id="scd0"></div><div class="pd" id="scd1"></div><div class="pd" id="scd2"></div><div class="pd" id="scd3"></div>
       <div class="pd" id="scd4"></div><div class="pd" id="scd5"></div><div class="pd" id="scd6"></div><div class="pd" id="scd7"></div>
     </div>
+    <button id="sc-bio" class="btn btn-s" style="display:none;width:100%;margin:0 0 10px;align-items:center;justify-content:center;gap:8px" onclick="scFingerprint()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 11c0 3-.5 5.5-1.5 7.5"/><path d="M8.5 7.5A5 5 0 0 1 17 11c0 2.5-.3 4.7-1 6.5"/><path d="M5.5 15c.4-1.3.5-2.6.5-4a6 6 0 0 1 9.5-4.9"/><path d="M14.5 14.5c-.2 1.8-.6 3.5-1.3 5"/><path d="M19 9.5c.3 1 .5 2 .5 3"/></svg><span>Use fingerprint</span></button>
+    <button id="sc-usepin" style="display:none;width:100%;background:none;border:none;color:var(--muted);font-size:12.5px;padding:6px;margin:-2px 0 6px;cursor:pointer;font-family:var(--font);text-decoration:underline" onclick="scUsePin()">Use PIN instead</button>
     <div class="pg" id="sc-keypad" style="margin:0 auto 6px">
       <button class="pk" onclick="scKey('1')">1</button><button class="pk" onclick="scKey('2')">2</button><button class="pk" onclick="scKey('3')">3</button>
       <button class="pk" onclick="scKey('4')">4</button><button class="pk" onclick="scKey('5')">5</button><button class="pk" onclick="scKey('6')">6</button>
@@ -1769,7 +1862,7 @@ function _fmtDateTime(ts){
 function txRowFallback(tx){
   try{
     var n=normTx(tx)||{type:'in',asset:'ZPH',amount:0,timestamp:0,txid:'',failed:false};
-    var sym=htmlEsc(n.asset==='ZPH'?'ZEPH':n.asset);
+    var sym=htmlEsc(n.asset==='ZPH'?'ZPH':n.asset);
     var amt=_balHidden()?(n.type==='in'?'+':'-')+'••••••':(n.amount>0?(n.type==='in'?'+':'-')+n.amount.toFixed(6):(n.type==='in'?'Received':'Sent'));
     var badge = n.failed
       ? ' <span style="font-size:9px;background:rgba(255,75,75,0.2);color:var(--coral);border-radius:4px;padding:1px 5px;font-weight:700">FAILED</span>'
@@ -1952,6 +2045,7 @@ function goPage(id){
 function navTo(tab){
   if(tab==='settings') setTimeout(updateBioRow, 100);
   goPage('page-'+tab);
+  if(tab==='home'){ try{ setTimeout(_fitHome, 0); _renderTotCard(); }catch(e){} }
   document.querySelectorAll('.ni').forEach(n=>n.classList.remove('active'));
   const nb=document.getElementById('nav-'+tab);if(nb)nb.classList.add('active');
   if(tab==='settings'){ updSettings(); try{cpUpdSub();}catch(e){} try{updFiatRow();}catch(e){} }
@@ -1981,7 +2075,7 @@ async function fetchPrices(){
 
   // current node first, then the built-in nodes (reading a price is harmless on any of them)
   var urls = [fixNodeUrl(W.nodeUrl || BUILTIN_NODES[0].url)];
-  BUILTIN_NODES.forEach(function(n){ if(urls.indexOf(n.url) < 0) urls.push(n.url); });
+  BUILTIN_NODES.forEach(function(n){ if(!n.tor && urls.indexOf(n.url) < 0) urls.push(n.url); });
   var lastErr = '';
   for(var k = 0; k < urls.length; k++){
     try{
@@ -2578,6 +2672,13 @@ function updateBioRow(){
   if(sub) sub.textContent = en ? 'Enabled' : 'Disabled';
 }
 window._onBioResult = function(ok){
+  if(_sendBioMode){
+    // v1.0 native also reports each misread finger as false while the prompt stays open,
+    // so keep listening: a later success still confirms the send.
+    var cb = _sendBioCb; if(ok) _sendBioCb = null;
+    try{ cb(!!ok, arguments[1]); }catch(e){}
+    return;
+  }
   if(ok){
     _locked = false;
     pinBuf=''; _clearLockout();
@@ -2606,6 +2707,7 @@ function tryBiometric(){
     if(!bioAvailable()) return;
     if(_bioAttemptedThisLock) return;
     _bioAttemptedThisLock = true;
+    _sendBioCb = null; _sendBioMode = false;
     Android.showBiometricPrompt('window._onBioResult');
   }catch(e){}
 }
@@ -2634,8 +2736,11 @@ function updHome(){
 var FIAT_LIST = [
   ['USD','US Dollar'],['EUR','Euro'],['GBP','British Pound'],['JPY','Japanese Yen'],['CAD','Canadian Dollar'],
   ['AUD','Australian Dollar'],['CHF','Swiss Franc'],['CNY','Chinese Yuan'],['KRW','South Korean Won'],
-  ['INR','Indian Rupee'],['BRL','Brazilian Real'],['MXN','Mexican Peso']
+  ['INR','Indian Rupee'],['BRL','Brazilian Real'],['MXN','Mexican Peso'],['ARS','Argentine Peso']
 ];
+// Not in the ECB table: their rate comes from ExchangeRate-API's free open endpoint (open.er-api.com,
+// no key, daily; attribution shown in Settings). Fetched only while one of these is the chosen currency.
+var _FX_ALT = ['ARS'];
 var _FIAT_KEY = 'zw_fiat', _FX_KEY = 'zw_fx_cache', _FX_TTL = 6*3600*1000, _FX_MAX_AGE = 7*24*3600*1000, _fxBusy = false;
 function _fiatCodes(){ return FIAT_LIST.map(function(x){ return x[0]; }); }
 function _fiat(){ var c = localStorage.getItem(_FIAT_KEY) || 'USD'; return _fiatCodes().indexOf(c) >= 0 ? c : 'USD'; }
@@ -2664,18 +2769,33 @@ async function refreshFx(force){
   try{
     var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
     var to = setTimeout(function(){ try{ ctl && ctl.abort(); }catch(e){} }, 10000);
-    var url = 'https://api.frankfurter.dev/v1/latest?base=USD&symbols=' + _fiatCodes().filter(function(c){ return c !== 'USD'; }).join(',');
-    var res = await fetch(url, ctl ? {signal: ctl.signal, cache: 'no-store'} : {cache: 'no-store'});
+    var url = 'https://api.frankfurter.dev/v1/latest?base=USD&symbols=' + _fiatCodes().filter(function(c){ return c !== 'USD' && _FX_ALT.indexOf(c) < 0; }).join(',');
+    var rates = {}, date = '';
+    try{
+      var res = await fetch(url, ctl ? {signal: ctl.signal, cache: 'no-store'} : {cache: 'no-store'});
+      if(!res.ok) throw new Error('HTTP ' + res.status);
+      var j = await res.json(); date = (j && j.date) || '';
+      Object.keys((j && j.rates) || {}).forEach(function(k){
+        var v = Number(j.rates[k]);
+        if(_fiatCodes().indexOf(k) >= 0 && _FX_ALT.indexOf(k) < 0 && isFinite(v) && v > 0) rates[k] = v;
+      });
+    }catch(e){ console.warn('[FX] ECB rates failed:', e && e.message); }
+    // ARS etc.: only when chosen
+    if(_FX_ALT.indexOf(_fiat()) >= 0){
+      try{
+        var r2 = await fetch('https://open.er-api.com/v6/latest/USD', ctl ? {signal: ctl.signal, cache: 'no-store'} : {cache: 'no-store'});
+        if(!r2.ok) throw new Error('HTTP ' + r2.status);
+        var j2 = await r2.json();
+        if(!j2 || j2.result !== 'success') throw new Error('bad reply');
+        _FX_ALT.forEach(function(k){ var v = Number((j2.rates || {})[k]); if(isFinite(v) && v > 0 && v < 1e7) rates[k] = v; });
+        if(!date && j2.time_last_update_unix) date = new Date(j2.time_last_update_unix * 1000).toISOString().slice(0, 10);
+      }catch(e){ console.warn('[FX] alt rates failed:', e && e.message); }
+    }
     clearTimeout(to);
-    if(!res.ok) throw new Error('HTTP ' + res.status);
-    var j = await res.json();
-    var rates = {};
-    Object.keys((j && j.rates) || {}).forEach(function(k){
-      var v = Number(j.rates[k]);
-      if(_fiatCodes().indexOf(k) >= 0 && isFinite(v) && v > 0) rates[k] = v;
-    });
     if(!Object.keys(rates).length) throw new Error('no rates');
-    localStorage.setItem(_FX_KEY, JSON.stringify({ts: Date.now(), date: j.date || '', rates: rates}));
+    var old = _fxCache().rates || {};
+    Object.keys(old).forEach(function(k){ if(!(k in rates) && _FX_ALT.indexOf(k) >= 0) rates[k] = old[k]; });   // keep a cached ARS rate
+    localStorage.setItem(_FX_KEY, JSON.stringify({ts: Date.now(), date: date, rates: rates}));
     console.log('[FX] rates updated (' + (j.date || '?') + ')');
     try{ updBals(); renderRecentTxs(); renderAllTxs(); updFiatRow(); }catch(e){}
   }catch(e){
@@ -2686,6 +2806,7 @@ function updFiatRow(){
   var c = _fiat(), name = (FIAT_LIST.find(function(x){ return x[0] === c; }) || [c, c])[1];
   var d = _fxCache().date, sub = c + ' · ' + name;
   if(c !== 'USD') sub += _fxRate(c) ? (d ? ' · rates ' + d : '') : ' · rate unavailable, showing USD';
+  if(_FX_ALT.indexOf(c) >= 0 && _fxRate(c)) sub += ' · rates by exchangerate-api.com';
   setText('fiat-sub', sub);
 }
 function openFiatPicker(){
@@ -2699,6 +2820,7 @@ function openFiatPicker(){
       '<span><b>' + x[0] + '</b> &nbsp;' + htmlEsc(x[1]) + '</span>' + (on ? '<span style="color:var(--accent)">✓</span>' : '') + '</button>';
   }).join('');
   openSheet('sh-fiat');
+  try{ document.querySelector('#sh-fiat .sh').scrollTop = 0; }catch(e){}
 }
 function selectFiat(code){
   if(_fiatCodes().indexOf(code) < 0) return;
@@ -2707,10 +2829,20 @@ function selectFiat(code){
   updFiatRow(); updBals(); try{ renderRecentTxs(); renderAllTxs(); }catch(e){}
   if(code !== 'USD'){
     if(!_fxRate(code)){ toast('Getting exchange rates…'); refreshFx(true); }
+    else if(_FX_ALT.indexOf(code) >= 0){ toast('Showing amounts in ' + code); }
     else { toast('Showing amounts in ' + code); refreshFx(false); }
   } else {
     toast('Showing amounts in USD');
   }
+}
+
+// ── v1.1 Home total card: one All-assets view ──
+var _totZeph = 0, _totSwiped = false;
+function _renderTotCard(){
+  var hide = _balHidden(), MASK = '••••••';
+  setText('tot-label', 'Total Balance'); setText('tot-sub', '');
+  setText('total-bal', hide ? MASK : fmtFiat(_totZeph));
+  setTimeout(_fitHome, 0);
 }
 
 // ── Hide balances (tap the total) ──────────────────────────────────────────────────
@@ -2752,9 +2884,9 @@ function updBals(){
   const hide = _balHidden(), MASK = '••••••';
   const fmtUsd = (bal, price) => hide ? MASK : fmtFiat(price > 0 ? bal*price : 0);
 
-  // Total balance card (fiat estimate)
+  // Total balance card (fiat estimate): all assets
   const tot = (num(b.ZPH)*num(p.ZPH)) + (num(b.ZSD)*num(p.ZSD)) + (num(b.ZRS)*num(p.ZRS)) + (num(b.ZYS)*num(p.ZYS));
-  setText('total-bal', hide ? MASK : fmtFiat(tot));
+  _totZeph = tot; _renderTotCard();
 
   // Asset rows (home + send sheet)
   setText('b-zph', hide ? MASK : num(b.ZPH).toFixed(6)); setText('b-zsd', hide ? MASK : num(b.ZSD).toFixed(6));
@@ -2895,11 +3027,33 @@ const BUILTIN_NODES = [
   {name:'Lateo HTTP',        url:'http://node.lateo.dev:80'},
   {name:'Zephyr Protocol',   url:'http://remote-node.zephyrprotocol.com:17767', alt:'https://remote-node.zephyrprotocol.com:17767'},
   {name:'HashVault',         url:'http://nodes.hashvault.pro:17767',            alt:'https://nodes.hashvault.pro:17767'},
+  {name:'Aeolus.Onion',      url:'http://aeolusapp73rry66dbykwbigrkxtreexlqckguc3n5ityz2znnrrlqyd.onion:17767', tor:true},   // Tor hidden service
 ];
 function isBuiltinNode(url){
   return BUILTIN_NODES.some(function(n){ return n.url===url || n.alt===url; });
 }
 function getAllNodes(){return BUILTIN_NODES;}
+// ── Built-in Tor (.onion nodes) ──
+function isOnionUrl(u){ return /\.onion(:|\/|$)/i.test(String(u||'')); }
+// Starts Tor and waits until it is connected (or maxMs passes). onTick(seconds) updates the UI.
+async function torReady(maxMs, onTick){
+  if(!window.__tor) return false;
+  try{ var st = await window.__tor.start(); if(st && st.status === 'ON') return true; }catch(e){ return false; }
+  var t0 = Date.now();
+  while(Date.now() - t0 < maxMs){
+    await new Promise(function(r){ setTimeout(r, 1000); });
+    try{ var s2 = await window.__tor.status(); if(s2 && s2.status === 'ON') return true; }catch(e){}
+    if(onTick) try{ onTick(Math.round((Date.now() - t0)/1000)); }catch(e){}
+  }
+  return false;
+}
+var _torNoteShown = false, _torPending = null;
+function torNoteContinue(){
+  _torNoteShown = true; closeSheet('sh-tor');
+  var p = _torPending; _torPending = null;
+  if(p) selectAndSaveNode(p.url, p.idx);
+}
+function torNoteCancel(){ _torPending = null; closeSheet('sh-tor'); }
 
 function updNodePage(){
   getAllNodes().forEach((n,i)=>{
@@ -2949,11 +3103,16 @@ function nativePost(url, body) {
 }
 
 async function pingOne(url){
+  if(isOnionUrl(url)){
+    var st=document.getElementById('node-test');
+    var ready = await torReady(120000, function(s){ if(st){ st.textContent='Starting Tor… '+s+'s (first time can take a minute)'; st.style.color='var(--muted)'; } });
+    if(!ready) return {ok:false, err:'Tor not connected yet — try again'};
+  }
   const start=Date.now();
   try{
     const d = await Promise.race([
       nativePost(url+'/json_rpc', {jsonrpc:'2.0',id:'0',method:'get_info',params:{}}),
-      new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),8000))
+      new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),/\.onion(:|\/|$)/i.test(url)?50000:8000))   // Tor needs longer
     ]);
     if(d && d.result)return{ok:true,ms:Date.now()-start,height:d.result.height,url:url};
     return{ok:false, err:'bad response'};
@@ -2993,6 +3152,7 @@ async function failoverNode(){
   const nodes=getAllNodes();
   const httpsCands=[], httpCands=[];
   nodes.forEach(function(n,i){
+    if(n.tor) return;   // never switch to (or away through) Tor automatically
     if(n.url.indexOf('https://')===0) httpsCands.push({i:i,url:n.url});
     else if(n.alt && n.alt.indexOf('https://')===0) httpsCands.push({i:i,url:n.alt});
     if(n.url.indexOf('http://')===0) httpCands.push({i:i,url:n.url});
@@ -3012,7 +3172,7 @@ async function failoverNode(){
 async function autoPickBestNode(){
   const nodes=getAllNodes();
   updSyncCard('sync','Pinging '+nodes.length+' nodes...',10);
-  const results=await Promise.all(nodes.map(async(node,i)=>({i,...await pingNode(node.url)})));
+  const results=await Promise.all(nodes.map(async(node,i)=>node.tor?{i,ok:false}:({i,...await pingNode(node.url)})));   // Tor node: pick it by hand
   const onlineHttps=results.filter(r=>r.ok && String(r.url||'').indexOf('https://')===0).sort((a,b)=>a.ms-b.ms);
   const onlineHttp=results.filter(r=>r.ok && String(r.url||'').indexOf('https://')!==0).sort((a,b)=>a.ms-b.ms);
   const online=onlineHttps.length>0 ? onlineHttps : onlineHttp;
@@ -3031,6 +3191,7 @@ async function autoPickBestNode(){
   }
 }
 async function selectAndSaveNode(url, idx) {
+  if (isOnionUrl(url) && !_torNoteShown) { _torPending = {url:url, idx:idx}; openSheet('sh-tor'); return; }
   url = fixNodeUrl(url);
   var _prevIdx = selectedNodeIdx;
   var _myGen = ++_syncGen;          // older syncs are stale from here
@@ -3218,7 +3379,7 @@ function _formatWalletError(rawMsg){
   if(low.includes('wallet is closed')) return 'Wallet was closed — reopen or retry sync';
   if(low.includes('reserve ratio not satisfied')) return 'Conversion temporarily unavailable: Zephyr reserve ratio rule is not currently satisfied';
   if(low.includes('at most 4 decimal places')) return 'Conversions support at most 4 decimal places — lower precision and try again';
-  if(low.includes('not a valid tx type')) return 'Unsupported conversion pair — valid pairs are ZEPH↔ZSD, ZEPH↔ZRS, and ZSD↔ZYS';
+  if(low.includes('not a valid tx type')) return 'Unsupported conversion pair — valid pairs are ZPH↔ZSD, ZPH↔ZRS, and ZSD↔ZYS';
   if(low.includes('no such node')) return 'Node unreachable — select another in Settings';
   if(low.includes('no node configured')) return 'No node — go to Settings → Node';
   if(low.includes('non-json') || low.includes('empty response')) return 'Node returned bad response — try another node';
@@ -3940,6 +4101,84 @@ async function _scPrepare(cfgObj, sweep){
 function _scPrepReady(){ return !!(_scPrep && _scPrep.state === 'ready'); }
 function _scPrepExpired(){ return !_scPrepReady() || (Date.now() - _scPrep.at) > (_scPrep.ttl - 10000); }
 
+// ── v1.1 Fingerprint on the Send / Swap confirm ─────────────────────────────────
+// Native showBiometricPrompt('send') opens the prompt as "Confirm send"; only a prompt opened that
+// way can arm a one-time native grant, which authorizeSend({bio:true}) spends. The PIN stays as fallback.
+var _sendBioCb = null;
+function _bioOn(){ try{ return bioAvailable() && bioEnabled() && !!(window.Android && Android.showBiometricPrompt && typeof Android.sendBioSupported === 'function' && Android.sendBioSupported()); }catch(e){ return false; } }
+var _sendBioMode = false;
+function _askFingerprint(cb){
+  _sendBioCb = cb; _sendBioMode = true;
+  try{ Android.showBiometricPrompt('send'); }catch(e){ console.warn('[BIO] prompt failed:', e && e.message); _sendBioCb = null; cb(false, 'unavailable'); }
+}
+function _bioFailText(reason){
+  return reason === 'invalidated' ? 'Fingerprints changed on this phone — use your PIN, then turn fingerprint back on in Settings'
+       : reason === 'unavailable' ? 'Fingerprint is not available — use your PIN'
+       : 'Fingerprint not confirmed — enter your PIN (or tap the fingerprint to try again)';
+}
+// v1.1b auto fingerprint: the confirm screen opens the fingerprint prompt by itself,
+// gives one more try if it fails, then shows the PIN pad. "Use PIN" in the prompt goes straight to the PIN pad.
+var _scBioAsked = 0, _scBioFails = 0, _scBioSession = 0;
+function _scBioShow(){
+  var b = document.getElementById('sc-bio'); if(b) b.style.display = 'none';
+  var on = _bioOn(); _scBioFails = 0;
+  _scPinView(!on);
+  if(!on) return;
+  // v1.1c fee-ready prompt: wait for the exact fee (the fee build starts after this screen opens),
+  // then open the fingerprint prompt. Fee error or no fee after 2 min -> PIN pad.
+  var ses = ++_scBioSession; _scBioAsked = ses;
+  (function wait(n){
+    var m = document.getElementById('send-confirm-modal');
+    if(!m || m.style.display === 'none' || ses !== _scBioSession || _scBioAsked !== ses) return;
+    if(_scPrepReady()){ _scBioAsked = -1; setTimeout(scFingerprint, 150); return; }
+    if((_scPrep && _scPrep.state === 'error') || n >= 480){ scUsePin(); return; }
+    setTimeout(function(){ wait(n + 1); }, 250);
+  })(0);
+}
+function _scPinView(pin){
+  var d = document.getElementById('sc-dots'), k = document.getElementById('sc-keypad'), u = document.getElementById('sc-usepin');
+  if(d) d.style.display = pin ? '' : 'none';
+  if(k) k.style.display = pin ? '' : 'none';
+  if(u) u.style.display = 'none';
+  setText('sc-auth-label', pin ? 'Enter ' + _authNoun() + ' to authorize' : 'Confirm with fingerprint');
+}
+function scUsePin(){ _scBioAsked = -1; _sendBioCb = null; _scPinView(true); }
+function scFingerprint(){
+  var st = document.getElementById('sc-status');
+  if(_scBusy) return;
+  if(_scPrepExpired()){ if(st) st.textContent = _scPrepReady() ? 'This review expired — tap Cancel and start again' : 'Wait for the exact fee…'; return; }
+  var gen = _scPrepGen;
+  _askFingerprint(async function(ok, reason){
+    var m = document.getElementById('send-confirm-modal');
+    if(!m || m.style.display === 'none' || gen !== _scPrepGen || _locked) return;
+    if(!ok){
+      if(reason === 'cancel'){ if(st) st.textContent = ''; scUsePin(); return; }
+      if(reason === 'invalidated' || reason === 'unavailable'){ if(st) st.textContent = _bioFailText(reason); scUsePin(); return; }
+      if(_scBioFails < 1){
+        _scBioFails++;
+        if(st) st.textContent = 'Fingerprint not recognized — try once more';
+        setTimeout(function(){
+          var m2 = document.getElementById('send-confirm-modal');
+          if(m2 && m2.style.display !== 'none' && gen === _scPrepGen && !_scBusy && !_locked) scFingerprint();
+        }, 700);
+        return;
+      }
+      if(st) st.textContent = 'Fingerprint not recognized — enter your PIN';
+      scUsePin(); return;
+    }
+    _sendBioCb = null;
+    if(st) st.textContent = '';
+    var P = _zwPlugin();
+    _scBusy = true;
+    var r = null; try{ r = P && P.authorizeSend ? await P.authorizeSend({pin:'', bio:true}) : null; }catch(e){}
+    _scBusy = false;
+    if(!m || m.style.display === 'none' || gen !== _scPrepGen || _locked) return;
+    if(!r || !r.ok){ console.warn('[BIO] authorizeSend:', JSON.stringify(r)); if(st) st.textContent = 'Could not authorize with fingerprint (' + ((r && r.reason) || 'no reply') + ') — enter your PIN'; scUsePin(); return; }
+    var _act = _scAction;
+    closeSendConfirm(true);
+    (_act || _executeSend)();
+  });
+}
 function scKey(d){
   if(_scBusy || isPinLocked() || _locked) return;
   if(!_scPrepReady()){ if(_scPrep && _scPrep.state === 'busy') _scSetStatus('Wait for the exact fee…', 'var(--muted)'); return; }
@@ -3964,7 +4203,7 @@ var _scAction = null; // set by Swap; null = normal send
 var _sendPending = null; // snapshotted send params captured before PIN modal
 function _scTexts(title, sub, addrLabel){ setText('sc-title', title); setText('sc-sub', sub); setText('sc-addr-label', addrLabel); }
 function closeSendConfirm(keepPending){
-  _scAction = null;
+  _scAction = null; _sendBioCb = null; _scBioAsked = -1; _scBioSession++;
   if(!keepPending){
     _sendPending = null; _swPending = null;
     _scPrepGen++;                                   // a prepare still running is ignored
@@ -4083,7 +4322,7 @@ async function doSend(){
   // sends never arm native authorizeSend().
   const _availPre = W.balances[sendAsset] || 0;
   const _lkPre = _lockedOf(sendAsset);
-  const _symPre = sendAsset==='ZPH' ? 'ZEPH' : sendAsset;
+  const _symPre = sendAsset==='ZPH' ? 'ZPH' : sendAsset;
   if(amt > _availPre){
     if(_lkPre > 0.000001 && amt <= _availPre + _lkPre){
       st.textContent = _balHidden()
@@ -4112,6 +4351,7 @@ async function doSend(){
   _showDots('scd', _pinLen()); updDots('sc-dots','scd','');
   if(_isMax) document.getElementById('sc-amt').textContent = 'Everything ('+symC+')';
   document.getElementById('send-confirm-modal').style.display='flex';
+  _scBioShow();
   // Build the transaction now (not broadcast) to show the exact fee before the PIN.
   var q = _sendPending, asset = sendAsset;
   try{
@@ -4150,7 +4390,7 @@ async function _executeSend(){
   if(amt <= 0){ _discardPrep(); st.textContent='❌ Enter amount'; st.style.color='var(--coral)'; return; }
   const avail = W.balances[asset] || 0;
   const _lk = _lockedOf(asset);
-  const _symPre = asset==='ZPH' ? 'ZEPH' : asset;
+  const _symPre = asset==='ZPH' ? 'ZPH' : asset;
   if(amt > avail){
     _discardPrep();
     if(_lk > 0.000001 && amt <= avail + _lk){
@@ -5319,6 +5559,50 @@ function openRecv(){
 }
 
 // ── Transaction display ───────────────────────────────────────────
+// Home must fit without scrolling on every phone: after layout, if it still overflows, first drop the
+// small line under the balance, then the Recent section.
+// Asset rows: one text size for all names and one for all amounts, the largest that fits the longest
+// on this phone, so the four rows stay even and nothing is cut off.
+function _fitAssetText(){
+  var rows = document.querySelectorAll('#home-assets .tr'); if(!rows.length) return;
+  var names = [], amts = [], subs = [];
+  rows.forEach(function(r){
+    var n = r.querySelector(':scope > div:nth-child(2) > div:first-child'), a = r.querySelector(':scope > div:last-child > div:first-child'),
+        u = r.querySelector(':scope > div:last-child > div:nth-child(2)');
+    if(n) names.push(n); if(a) amts.push(a); if(u) subs.push(u);
+  });
+  function fit(els, max, min, test){
+    var sz = max;
+    els.forEach(function(e){ e.style.setProperty('font-size', sz + 'px', 'important'); });
+    while(sz > min && els.some(test)){ sz -= 0.5; els.forEach(function(e){ e.style.setProperty('font-size', sz + 'px', 'important'); }); }
+  }
+  var rowW = rows[0].clientWidth;
+  rows.forEach(function(r){ r.style.minHeight = ''; });
+  // amounts (and the line under them) may use up to 42% of the row, so names get room
+  fit(amts, 15, 10.5, function(e){ return e.scrollWidth > rowW * 0.42; });
+  fit(subs, 12, 9.5, function(e){ return e.scrollWidth > rowW * 0.42; });
+  // names: one line if it fits at a readable size, otherwise two lines for every row
+  names.forEach(function(e){ e.style.whiteSpace = 'nowrap'; e.style.lineHeight = ''; });
+  fit(names, 15, 12.5, function(e){ return e.scrollWidth > e.clientWidth + 0.5; });
+  if(names.some(function(e){ return e.scrollWidth > e.clientWidth + 0.5; })){
+    names.forEach(function(e){ e.style.whiteSpace = 'normal'; e.style.lineHeight = '1.2'; });
+    fit(names, 14, 11, function(e){ return e.scrollHeight > parseFloat(getComputedStyle(e).fontSize) * 1.2 * 2 + 1; });
+  }
+  // even rows
+  var h = 0; rows.forEach(function(r){ h = Math.max(h, r.getBoundingClientRect().height); });
+  rows.forEach(function(r){ r.style.minHeight = h + 'px'; r.style.boxSizing = 'border-box'; });
+}
+function _fitHome(){
+  var pg = document.getElementById('page-home'), sc = document.getElementById('home-scroll');
+  if(!pg || !sc || pg.classList.contains('hidden')) return;
+  pg.classList.remove('fit1', 'tight', 'fit2');
+  try{ _fitAssetText(); }catch(e){}
+  var over = function(){ return sc.scrollHeight > sc.clientHeight + 2; };
+  if(over()) pg.classList.add('fit1');
+  if(over()){ pg.classList.add('tight'); try{ _fitAssetText(); }catch(e){} }
+  if(over()) pg.classList.add('fit2');
+}
+window.addEventListener('resize', function(){ setTimeout(_fitHome, 50); });
 function renderRecentTxs(){
   expireStalePending();
   const el=document.getElementById('recent-txs');if(!el)return;
@@ -5326,6 +5610,7 @@ function renderRecentTxs(){
   const txs=W.transactions.slice(0,1);
   const emptyMsg = W.scanHeight > 0 ? '<div style="font-size:13px;color:var(--muted);text-align:center;padding:24px 0">No transactions found</div>' : '<div style="font-size:13px;color:var(--muted);text-align:center;padding:24px 0">Sync wallet to see transactions</div>';
   el.innerHTML=txs.length?txs.map(function(tx){return safeTxRow(tx,false);}).join(''):emptyMsg;
+  setTimeout(_fitHome, 0);
 }
 let txSortOrder = 'newest';
 let txSearchOpen = false;
@@ -5366,24 +5651,112 @@ function changeTxPage(dir) {
   if(scroll) scroll.scrollTop = 0;
 }
 
+// ── v1.1 History: Zephyr swaps (conversions) are one row; filter chips All / Type / Asset / Swap ──
+var _hMain = 'all', _hSub = null;
+function _histTk(a){ return a === 'ZPH' ? 'ZPH' : a; }
+function _histItems(){
+  if(!Array.isArray(W.transactions)) W.transactions = [];
+  var txs = W.transactions.filter(function(t){ return t && typeof t === 'object'; });
+  var convOut = {};
+  txs.forEach(function(t){ if(t.type === 'out' && t.swapTo && t.txid) convOut[t.txid] = t; });
+  var items = [];
+  txs.forEach(function(t){
+    if(t.type === 'out' && t.swapTo){
+      var got = 0;
+      txs.forEach(function(x){ if(x.type === 'in' && x.txid === t.txid && x.asset === t.swapTo) got += (Number(x.amount) || 0); });
+      var realId = (t.txid && String(t.txid).indexOf('pending') !== 0) ? t.txid : '';
+      items.push({kind:'swap', from:t.asset, to:t.swapTo, fromAmt:Number(t.amount)||0, toAmt:got,
+                  fee:Number(t.fee)||0, txid:realId, key:t.txid||'', height:t.height||0, timestamp:t.timestamp||0,
+                  status: t.failed ? 'failed' : (t.confirmed === false ? 'pending' : 'done')});
+      return;
+    }
+    if(t.type === 'in' && t.txid && convOut[t.txid] && convOut[t.txid].swapTo === t.asset) return;   // merged above
+    items.push(t);
+  });
+  return items;
+}
 function getFilteredTxs() {
-  if(!Array.isArray(W.transactions)) W.transactions=[];
-  var txs = W.transactions.filter(function(t){return t && typeof t==='object';});
-  if(txFilter==='in'||txFilter==='out') txs=txs.filter(function(t){return t.type===txFilter;});
-  else if(txFilter!=='all') txs=txs.filter(function(t){return t.asset===txFilter;});
+  var items = _histItems();
+  if(_hMain === 'swap') items = items.filter(function(t){ return t.kind === 'swap'; });
+  else if(_hMain === 'type') items = items.filter(function(t){ return t.kind !== 'swap' && (!_hSub || t.type === _hSub); });
+  else if(_hMain === 'asset' && _hSub) items = items.filter(function(t){
+    return t.kind === 'swap' ? (t.from === _hSub || t.to === _hSub) : t.asset === _hSub;
+  });
   var searchEl=document.getElementById('hist-search-input');
   var q=(searchEl?searchEl.value||'':'').trim().toLowerCase();
   var hide=_balHidden();
   if(q){
-    txs=txs.filter(function(t){
-      var sym=(t.asset==='ZPH'?'zeph':t.asset||'').toLowerCase();
+    items=items.filter(function(t){
+      if(t.kind === 'swap'){
+        var names = (_histTk(t.from)+' '+_histTk(t.to)+' '+t.from+' '+t.to+' swap').toLowerCase();
+        return (t.txid||'').toLowerCase().includes(q) || names.includes(q) || (!hide && (String(t.fromAmt).includes(q) || String(t.toAmt).includes(q)));
+      }
+      var sym=(t.asset==='ZPH'?'zph zeph':t.asset||'').toLowerCase();
       return (t.txid||'').toLowerCase().includes(q)||sym.includes(q)||(t.asset||'').toLowerCase().includes(q)||(!hide && String(t.amount||'').includes(q));
     });
   }
-  if(txSortOrder==='oldest') txs.sort(function(a,b){return (a.timestamp||0)-(b.timestamp||0);});
-  else if(txSortOrder==='amount' && !hide) txs.sort(function(a,b){return (b.amount||0)-(a.amount||0);});
-  else txs.sort(function(a,b){return (b.timestamp||0)-(a.timestamp||0);});
-  return txs;
+  if(txSortOrder==='oldest') items.sort(function(a,b){return (a.timestamp||0)-(b.timestamp||0);});
+  else items.sort(function(a,b){return (b.timestamp||0)-(a.timestamp||0);});
+  return items;
+}
+function histMain(m){
+  if(_hMain === m && m !== 'all'){ _hMain = 'all'; _hSub = null; }   // tap an open filter again: back to All
+  else { _hMain = m; _hSub = null; }
+  _histRenderFilters(); _txPage = 0; renderAllTxs();
+}
+function histSub(v){ _hSub = (_hSub === v) ? null : v; _histRenderFilters(); _txPage = 0; renderAllTxs(); }
+function _histRenderFilters(){
+  ['all','type','asset','swap'].forEach(function(m){ var b = document.getElementById('hf-'+m); if(b) b.classList.toggle('on', _hMain === m); });
+  var box = document.getElementById('hf-sub'); if(!box) return;
+  var opts = _hMain === 'type' ? [['out','Sent',1],['in','Received',1]]
+           : _hMain === 'asset' ? [['ZPH','ZPH',3],['ZSD','ZSD',3],['ZRS','ZRS',3],['ZYS','ZYS',3]] : [];
+  box.innerHTML = opts.map(function(o){
+    return '<button class="hf-pill'+(o[2]===3?' fill':(o[2]?' wide':''))+(_hSub===o[0]?' on':'')+'" onclick="histSub(\''+o[0]+'\')">'+o[1]+'</button>';
+  }).join('');
+  box.style.display = opts.length ? 'flex' : 'none';
+}
+function swapRow(it){
+  var hide = _balHidden();
+  var title = _histTk(it.from) + ' → ' + _histTk(it.to);
+  var amt = function(v, a){ return (v > 0 ? String(Number(v.toFixed(4))) : '…') + ' ' + _histTk(a); };
+  var gotLine = hide ? '+••••' : ('+' + amt(it.toAmt, it.to));
+  var usdVal = (it.fromAmt || 0) * ((W.prices && W.prices[it.from]) || 0);
+  var usd = hide ? '••••' : fmtFiat(usdVal);
+  var paidLine = hide ? '−••••' : ('−' + amt(it.fromAmt, it.from));
+  var st = it.status, badge = '';
+  if(st === 'pending') badge = '<span style="font-size:9px;background:rgba(251,191,36,0.2);color:var(--yellow);border-radius:4px;padding:1px 5px;margin-left:6px;font-weight:700">PENDING</span>';
+  else if(st === 'failed') badge = '<span style="font-size:9px;background:rgba(255,75,75,0.2);color:var(--coral);border-radius:4px;padding:1px 5px;margin-left:6px;font-weight:700">FAILED</span>';
+  var icon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2.5"><polyline points="17 1 21 5 17 9"/><line x1="3" y1="5" x2="21" y2="5"/><polyline points="7 23 3 19 7 15"/><line x1="21" y1="19" x2="3" y2="19"/></svg>';
+  var mainRow =
+    '<div style="display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;padding:14px 0">'+
+      '<div class="ti" style="background:var(--accent-glow)">'+icon+'</div>'+
+      '<div style="flex:1;min-width:0">'+
+        '<div style="font-size:14px;font-weight:700;display:flex;align-items:center;gap:5px;white-space:nowrap">'+htmlEsc(title)+badge+'</div>'+
+        '<div style="font-size:10px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+htmlEsc(_fmtDateTime(it.timestamp))+'</div>'+
+      '</div>'+
+      '<div style="text-align:right;flex-shrink:0;font-variant-numeric:tabular-nums">'+
+        '<div style="font-size:14px;font-weight:800;font-family:var(--mono);color:var(--green);white-space:nowrap">'+htmlEsc(gotLine)+'</div>'+
+        '<div style="font-size:11px;color:var(--muted);font-family:var(--mono);margin-top:2px;white-space:nowrap">'+htmlEsc(paidLine)+'</div>'+
+        '<div style="font-size:10.5px;color:var(--muted);font-family:var(--mono);margin-top:1px;white-space:nowrap">'+htmlEsc(usd)+'</div>'+
+      '</div>'+
+    '</div>';
+  var lbl = function(t){ return '<div style="font-size:10px;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:0.5px">'+t+'</div>'; };
+  var val = function(t, mono){ return '<div style="font-size:11px;'+(mono?'font-family:var(--mono);':'')+'color:var(--fg);word-break:break-all;margin-bottom:10px">'+t+'</div>'; };
+  var detail = '<div class="tx-detail" style="display:none;background:var(--dim);border-radius:12px;padding:12px 14px 14px;margin:0 0 14px">';
+  detail += lbl('TX ID') + val(it.txid ? htmlEsc(it.txid) : 'Pending — not yet confirmed', true);
+  detail += lbl('Block') + val(it.height ? 'Block ' + String(it.height).replace(/\B(?=(\d{3})+(?!\d))/g, ',') : (st === 'failed' ? 'Failed' : 'Pending'), true);
+  if(it.fee > 0) detail += lbl('Network fee') + val('-' + (hide ? '••••' : it.fee.toFixed(6)) + ' ' + htmlEsc(_histTk(it.from)), true);
+  var tid = String(it.txid || '').replace(/[^a-zA-Z0-9]/g, '');
+  if(tid) detail += '<div style="display:flex;justify-content:flex-end"><button onclick="copyTxidFromRow(event)" style="background:var(--accent);color:#fff;border:none;border-radius:8px;font-size:11px;font-weight:700;padding:6px 14px;cursor:pointer;font-family:var(--font);white-space:nowrap">Copy TX ID</button></div>';
+  detail += '</div>';
+  var key = tid || String(it.key || '').replace(/[^a-zA-Z0-9]/g, '');
+  return '<div class="tr" data-txid="'+key+'" onclick="expandTx(this)" style="flex-direction:column;align-items:stretch;gap:0;padding:0;cursor:pointer">'+mainRow+detail+'</div>';
+}
+function _histRow(it){
+  if(it && it.kind === 'swap'){
+    try{ return swapRow(it); }catch(e){ console.warn('[SWAPROW] render failed:', e && e.message); return ''; }
+  }
+  return safeTxRow(it, true);
 }
 
 function renderAllTxs(){
@@ -5398,7 +5771,7 @@ function renderAllTxs(){
   if(_txPage < 0) _txPage = 0;
   var pageTxs = getTxPage(txs, _txPage);
   el.innerHTML = pageTxs.length
-    ? pageTxs.map(function(tx){return safeTxRow(tx,true);}).join('') + renderPagination(txs.length, _txPage)
+    ? pageTxs.map(_histRow).join('') + renderPagination(txs.length, _txPage)
     : '<div style="font-size:13px;color:var(--muted);text-align:center;padding:40px 0">No transactions</div>';
   // Re-open any rows the user had expanded
   el.querySelectorAll('.tr[data-txid]').forEach(function(r){
@@ -5461,7 +5834,7 @@ function htmlEsc(s) {
 function txRow(tx, expandable){
   tx = normTx(tx) || {type:'in',asset:'ZPH',amount:0,fee:0,height:0,timestamp:0,txid:'',confirmed:true};
   const isIn = tx.type==='in';
-  const sym = htmlEsc(tx.asset==='ZPH'?'ZEPH':tx.asset);
+  const sym = htmlEsc(tx.asset==='ZPH'?'ZPH':tx.asset);
   const color = ASSET_COLOR[tx.asset]||'var(--accent)';
   const bg = ASSET_BG[tx.asset]||'rgba(99,72,255,0.18)';
   const failed = !!tx.failed;
@@ -5545,13 +5918,6 @@ function copyTxidFromRow(e){
     navigator.clipboard&&navigator.clipboard.writeText(tid);
     toast('TX ID copied!');
   }
-}
-function filterTx(f,btn){
-  txFilter=f;
-  _txPage=0; // reset to first page on filter change
-  document.querySelectorAll('#page-history .pill').forEach(b=>b.classList.remove('active'));
-  btn.classList.add('active');
-  renderAllTxs();
 }
 
 // ── Settings ──────────────────────────────────────────────────────
@@ -6202,7 +6568,7 @@ function _navSync(pageId){
 // (by default) this wallet's own address as the destination.
 // ══════════════════════════════════════════════════════════════════════════════
 var SW_ASSETS = {
-  ZPH:{name:'Zephyr', tk:'ZEPH'}, ZSD:{name:'Zephyr Stable Dollar', tk:'ZSD'},
+  ZPH:{name:'Zephyr', tk:'ZPH'}, ZSD:{name:'Zephyr Stable Dollar', tk:'ZSD'},
   ZRS:{name:'Zephyr Reserve Share', tk:'ZRS'}, ZYS:{name:'Zephyr Yield Share', tk:'ZYS'}
 };
 var SW_ORDER = ['ZPH','ZSD','ZRS','ZYS'];
@@ -6387,7 +6753,7 @@ function swOnAmt(el){
   var raw = String(el.value || '');
   var cleaned6 = cleanAmountStr(raw, 6);
   var cleaned4 = cleanAmountStr(raw, 4);
-  el.value = cleaned4;
+  if(cleaned4 !== raw) el.value = cleaned4;
   if(cleaned6 !== cleaned4){
     _swStatus('Conversions allow at most 4 decimal places (rounded down).');
   }
@@ -6408,7 +6774,7 @@ async function swPreview(){
   var amtRaw = (document.getElementById('sw-amt').value || '').trim();
   var addr = (document.getElementById('sw-addr').value || '').replace(/\s+/g,'');
   if(swFrom === swTo || !isValidSwapPair(swFrom, swTo)){
-    _swStatus('❌ Unsupported conversion pair — valid pairs are ZEPH↔ZSD, ZEPH↔ZRS, and ZSD↔ZYS', 'var(--coral)');
+    _swStatus('❌ Unsupported conversion pair — valid pairs are ZPH↔ZSD, ZPH↔ZRS, and ZSD↔ZYS', 'var(--coral)');
     return;
   }
   var roundedStr = roundDownSwapAmountStr(amtRaw);
@@ -6459,6 +6825,7 @@ async function swPreview(){
   _showDots('scd', _pinLen()); updDots('sc-dots','scd','');
   _scAction = _executeSwap;
   document.getElementById('send-confirm-modal').style.display = 'flex';
+  _scBioShow();
   // Build the conversion now (not broadcast) to show the exact fee before the PIN.
   var q = _swPending;
   var cfgObj = { accountIndex:0, destinations:[{address:q.addr, amount: roundDownSwapAtoms(toAtoms(amtRaw)).toString()}],
@@ -6493,7 +6860,7 @@ async function _executeSwap(){
   if(_locked){ _discardPrep(); return; }
   if(!isValidSwapPair(q.from, q.to)){
     _discardPrep();
-    _swStatus('❌ Unsupported conversion pair — valid pairs are ZEPH↔ZSD, ZEPH↔ZRS, and ZSD↔ZYS', 'var(--coral)');
+    _swStatus('❌ Unsupported conversion pair — valid pairs are ZPH↔ZSD, ZPH↔ZRS, and ZSD↔ZYS', 'var(--coral)');
     return;
   }
   var f = SW_ASSETS[q.from], t = SW_ASSETS[q.to], btn = document.getElementById('sw-btn');

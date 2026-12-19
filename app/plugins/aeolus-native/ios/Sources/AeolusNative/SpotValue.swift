@@ -6,8 +6,9 @@ enum SpotValue {
     private static let unit = Decimal(sign: .plus, exponent: 12, significand: 1)
 
     static func prices(node: String, session: URLSession) async throws -> [String: Double] {
-        let base = try NodeAllowlist.check(node)
-        var req = URLRequest(url: base.appendingPathComponent("json_rpc"), timeoutInterval: 12)
+        let base = try NodeAllowlist.dial(node)
+        let onion = TorService.isOnion(URL(string: node)?.host)
+        var req = URLRequest(url: base.appendingPathComponent("json_rpc"), timeoutInterval: onion ? 45 : 12)
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = Data(#"{"jsonrpc":"2.0","id":"0","method":"get_last_block_header"}"#.utf8)

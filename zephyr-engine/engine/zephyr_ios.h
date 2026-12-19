@@ -144,6 +144,14 @@ char* zios_wallet_rescan(zios_wallet* w, uint64_t height, char** err);
  * *reason set (free with zios_free). */
 int zios_validate_address(const char* address, int network_type, char** reason);
 
+/* Built-in Tor (zephyr_ios_tor.c), for .onion nodes. tor runs on its own thread for the rest of the
+ * process; start is idempotent (0 = running, -1 with *err). */
+int zios_tor_start(const char* data_dir, char** err);
+/* Bootstrap progress 0..100, or -1 when tor is not running. */
+int zios_tor_bootstrap(void);
+/* tor's SOCKS port on 127.0.0.1, or 0 when it is not known yet. */
+int zios_tor_socks_port(void);
+
 #ifdef __cplusplus
 }
 #endif

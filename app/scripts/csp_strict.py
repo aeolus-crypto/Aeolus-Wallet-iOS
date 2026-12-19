@@ -10,8 +10,8 @@ app/www/index.html stays byte-identical to the Android app's page. This step, ru
      (`this` = the element, `event` = the event, `return false` = preventDefault, like an inline
      handler);
   3. handlers the page writes into innerHTML at run time can't run under the strict policy; the
-     page builds only four of them (selectFiat('X'), changeTxPage(±1), expandTx(this),
-     copyTxidFromRow(event)), so a click listener dispatches exactly those shapes to exactly
+     page builds only five of them (selectFiat('X'), changeTxPage(±1), expandTx(this),
+     copyTxidFromRow(event), histSub('X')), so a click listener dispatches exactly those shapes to exactly
      those functions, with no eval, emulating bubbling (stopPropagation is honoured);
   4. the CSP's script-src drops 'unsafe-inline' (style-src keeps it: styles can't run code).
 
@@ -25,7 +25,7 @@ import json
 import re
 import sys
 
-DYNAMIC = ["selectFiat", "changeTxPage", "copyTxidFromRow", "expandTx"]
+DYNAMIC = ["selectFiat", "changeTxPage", "copyTxidFromRow", "expandTx", "histSub"]
 EVENTS = ["click", "input", "change", "keyup", "keydown", "submit", "focus", "blur", "load", "error"]
 
 INLINE_SCRIPT = re.compile(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", re.S)

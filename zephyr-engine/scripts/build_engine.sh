@@ -25,6 +25,17 @@ done
 LIBS+=("$ZB/src/oracle/liboracle.a")
 for F in "$ZIOS_PREFIX"/lib/libboost_*.a; do LIBS+=("$F"); done
 for N in ssl crypto sodium unbound expat; do LIBS+=("$ZIOS_PREFIX/lib/lib$N.a"); done
+# built-in Tor (engine/zephyr_ios_tor.c): it must not define a symbol that anything above defines
+# too (one copy would silently win at link time). OpenSSL is shared on purpose and is above.
+TORLIBS=("$ZIOS_PREFIX/lib/libtor.a" "$ZIOS_PREFIX/lib/libevent.a")
+syms() { xcrun nm -gUj "$@" 2>/dev/null | grep -v -e ':$' -e '^$' | sort -u; }
+DUPS="$(comm -12 <(syms "${TORLIBS[@]}") <(syms "${LIBS[@]}"))"
+if [ -n "$DUPS" ]; then
+  echo "tor/libevent define symbols the engine already has:" >&2
+  echo "$DUPS" | head -50 >&2
+  exit 1
+fi
+LIBS+=("${TORLIBS[@]}")
 
 mkdir -p "$OUT/include"
 rm -f "$OUT/libzephyr_ios.a"
@@ -36,6 +47,6 @@ ls -l "$OUT/libzephyr_ios.a"
 if [ "$ZIOS_PLATFORM" = iphonesimulator ]; then T="arm64-apple-ios$ZIOS_MIN_IOS-simulator"; else T="arm64-apple-ios$ZIOS_MIN_IOS"; fi
 xcrun --sdk "$ZIOS_PLATFORM" clang -target "$T" -O1 \
   "$ROOT/engine/smoke_test.c" -I"$ROOT/engine" "$OUT/libzephyr_ios.a" \
-  -lc++ -framework Foundation -framework Security -framework CoreFoundation \
+  -lc++ -lz -framework Foundation -framework Security -framework CoreFoundation \
   -o "$OUT/zios_smoke"
 ls -l "$OUT/zios_smoke"

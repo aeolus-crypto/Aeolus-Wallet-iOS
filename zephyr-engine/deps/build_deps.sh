@@ -110,6 +110,29 @@ autotools "$D" --without-documentation --without-libsodium --disable-curve CXXFL
 make -C "$D" -j"$NPROC" src/libzmq.la
 make -C "$D" install-libLTLIBRARIES install-includeHEADERS install-pkgconfigDATA
 
+# --- libevent (tor only; unbound uses its own mini event loop)
+fetch "$LIBEVENT_FILE" "$LIBEVENT_SHA256" "$LIBEVENT_URLS"
+D="$(unpack "$LIBEVENT_FILE")"
+autotools "$D" --disable-openssl --disable-libevent-regress --disable-samples --disable-debug-mode \
+  --disable-doxygen-html --with-pic ac_cv_func_clock_gettime=no ac_cv_func_pipe2=no
+make -C "$D" -j"$NPROC" && make -C "$D" install
+
+# --- tor (client only, as a library: libtor.a; the app starts it with tor_run_main)
+# Options as iCepa's Tor.framework builds it for iOS (no relay/dirauth modules, no lzma/zstd,
+# no linker hardening), against this prefix's OpenSSL and libevent.
+fetch "$TOR_FILE" "$TOR_SHA256" "$TOR_URLS"
+D="$(unpack "$TOR_FILE")"
+autotools "$D" --enable-pic --disable-module-relay --disable-module-dirauth --disable-tool-name-check \
+  --disable-unittests --disable-asciidoc --disable-system-torrc --disable-linker-hardening \
+  --disable-dependency-tracking --disable-manpage --disable-html-manual --disable-lzma --disable-zstd \
+  --disable-seccomp --disable-libscrypt \
+  --with-openssl-dir="$ZIOS_PREFIX" --with-libevent-dir="$ZIOS_PREFIX" \
+  LIBS="-lz" ac_cv_func__NSGetEnviron=no ac_cv_func_clock_gettime=no ac_cv_func_getentropy=no \
+  ac_cv_func_pipe2=no
+rm -f "$D/src/lib/cc/orconfig.h" && cp "$D/orconfig.h" "$D/src/lib/cc/"
+make -C "$D" -j"$NPROC" libtor.a
+cp "$D/libtor.a" "$ZIOS_PREFIX/lib/libtor.a"
+
 # --- Boost (the libraries zephyr's CMake asks for)
 fetch "$BOOST_FILE" "$BOOST_SHA256" "$BOOST_URLS"
 D="$(unpack "$BOOST_FILE")"

@@ -94,7 +94,7 @@
   window.__nativePost = function (url, body) {
     var P = plugin();
     if (!P || typeof P.httpPost !== 'function') return null;
-    return P.httpPost({ url: url, body: JSON.stringify(body), timeoutMs: 12000 }).then(
+    return P.httpPost({ url: url, body: JSON.stringify(body), timeoutMs: /\.onion(:|\/|$)/i.test(url) ? 45000 : 12000 }) .then(
       function (r) {
         var text = (r && r.body) || '';
         if (!text.trim()) throw new Error('Empty response from node — try a different node');
@@ -104,9 +104,15 @@
       function (e) {
         var m = (e && e.message) || '';
         throw new Error(/timeout/i.test(m) ? 'Node timed out — try a different node'
-                                           : 'Network error — check connection or node URL');
+                                           : 'Network error — check connection or node URL' + (m ? ' (' + m + ')' : ''));
       }
     );
+  };
+
+  // Built-in Tor for .onion nodes: start() returns at once, status() -> 'OFF' | 'STARTING' | 'ON'.
+  window.__tor = {
+    start: function () { var P = plugin(); return (P && typeof P.torStart === 'function') ? P.torStart() : null; },
+    status: function () { var P = plugin(); return (P && typeof P.torStatus === 'function') ? P.torStatus() : null; }
   };
 
   // Wallet keys (create / restore from a seed phrase) and engine readiness: native zephyr-java,

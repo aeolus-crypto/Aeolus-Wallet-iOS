@@ -43,6 +43,12 @@ public class AeolusShellPlugin: CAPPlugin, CAPBridgedPlugin {
         ucc.addUserScript(script)
         let layout = WKUserScript(source: Self.safeAreaScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
         ucc.addUserScript(layout)
+        var words: WKUserScript?
+        if let n = Biometric.name {
+            let w = WKUserScript(source: Self.bioWordsScript(n), injectionTime: .atDocumentEnd, forMainFrameOnly: true)
+            ucc.addUserScript(w)
+            words = w
+        }
         // Camera only (Android: onPermissionRequest grants VIDEO_CAPTURE and denies the rest).
         let g = MediaGuard(forwardingTo: web.uiDelegate, appScheme: bridge?.config.localURL.scheme)
         mediaGuard = g
@@ -50,6 +56,7 @@ public class AeolusShellPlugin: CAPPlugin, CAPBridgedPlugin {
         // in case the first page load had already begun when the plugin loaded
         web.evaluateJavaScript(script.source, completionHandler: nil)
         web.evaluateJavaScript(layout.source, completionHandler: nil)
+        if let words { web.evaluateJavaScript(words.source, completionHandler: nil) }
 
         let nc = NotificationCenter.default
         nc.addObserver(self, selector: #selector(resignActive), name: UIApplication.willResignActiveNotification, object: nil)
@@ -71,7 +78,8 @@ public class AeolusShellPlugin: CAPPlugin, CAPBridgedPlugin {
             isBiometricAvailable: function(){ return st.a; },
             isBiometricEnabled: function(){ return st.a && st.e; },
             setBiometricEnabled: function(on){ st.e = !!on; post({ cmd: 'setBiometricEnabled', on: !!on }); },
-            showBiometricPrompt: function(){ post({ cmd: 'showBiometricPrompt' }); },
+            showBiometricPrompt: function(p){ post({ cmd: 'showBiometricPrompt', purpose: p === 'send' ? 'send' : 'unlock' }); },
+            sendBioSupported: function(){ return st.a; },
             copySensitive: function(t){ if (!t) return false; post({ cmd: 'copySensitive', text: String(t) }); return true; },
             clearWalletCache: function(){ post({ cmd: 'clearWalletCache' }); },
             emailDebugLog: function(t){ post({ cmd: 'emailDebugLog', text: String(t || '') }); return true; },
@@ -112,6 +120,41 @@ public class AeolusShellPlugin: CAPPlugin, CAPBridgedPlugin {
         })();
         """
 
+    /// The page (the same as on Android) says "fingerprint"; on an iPhone it is Face ID or Touch ID.
+    /// Rewrites only visible text, never what is typed into a box.
+    private static func bioWordsScript(_ name: String) -> String {
+        """
+        (function(){
+          if (window.__aeolusBioWords || !document.body) return;
+          window.__aeolusBioWords = 1;
+          var N = '\(name)';
+          function fix(s){
+            return s.replace(/Fingerprints changed on this phone/g, N + ' changed on this iPhone')
+                    .replace(/Fingerprint/g, N).replace(/fingerprint/g, N);
+          }
+          function walk(n){
+            if (n.nodeType === 3) {
+              var t = n.nodeValue;
+              if (t && t.indexOf('ingerprint') >= 0) { var f = fix(t); if (f !== t) n.nodeValue = f; }
+              return;
+            }
+            if (n.nodeType !== 1) return;
+            var g = n.tagName;
+            if (g === 'SCRIPT' || g === 'STYLE' || g === 'INPUT' || g === 'TEXTAREA') return;
+            if (n.title && n.title.indexOf('ingerprint') >= 0) n.title = fix(n.title);
+            for (var c = n.firstChild; c; c = c.nextSibling) walk(c);
+          }
+          walk(document.body);
+          new MutationObserver(function(ms){
+            ms.forEach(function(m){
+              if (m.type === 'characterData') walk(m.target);
+              else for (var i = 0; i < m.addedNodes.length; i++) walk(m.addedNodes[i]);
+            });
+          }).observe(document.body, { childList: true, subtree: true, characterData: true });
+        })();
+        """
+    }
+
     fileprivate func handle(_ message: WKScriptMessage) {
         // Only the app's own page, in the main frame.
         guard message.frameInfo.isMainFrame,
@@ -122,10 +165,16 @@ public class AeolusShellPlugin: CAPPlugin, CAPBridgedPlugin {
             Biometric.setEnabled((body["on"] as? Bool) ?? false)
             refreshBio()
         case "showBiometricPrompt":
-            Biometric.prompt { [weak self] outcome in
+            // "send": the Send / Swap review (v1.1). Only this prompt arms the one-time native grant that
+            // authorizeSend({bio:true}) spends; the page's "Use PIN" path needs reason 'cancel'.
+            let send = (body["purpose"] as? String) == "send"
+            Biometric.prompt(reason: send ? "Confirm send" : "Unlock Aeolus") { [weak self] outcome in
                 switch outcome {
-                case .ok: self?.bioResult(true, nil)
+                case .ok:
+                    if send { NativeAuth.armBioGrant() }
+                    self?.bioResult(true, nil)
                 case .failed: self?.bioResult(false, nil)
+                case .cancelled: self?.bioResult(false, send ? "cancel" : nil)
                 case .invalidated:
                     self?.refreshBio()
                     self?.bioResult(false, "invalidated")
