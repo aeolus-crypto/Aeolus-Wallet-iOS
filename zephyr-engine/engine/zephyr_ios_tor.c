@@ -75,7 +75,7 @@ int zios_tor_start(const char *data_dir, char **err) {
   add_arg("--SocksPort"); add_arg("127.0.0.1:auto");
   add_arg("--ClientOnly"); add_arg("1");
   add_arg("--AvoidDiskWrites"); add_arg("1");
-  add_arg("--DisableSignalHandlers"); add_arg("1");   /* the app owns the process's signals */
+  add_arg("--__DisableSignalHandlers"); add_arg("1");   /* the app owns the process's signals */
   /* notices go to <data_dir>/tor.log (new each launch): Email Debug Log shows its last lines */
   {
     char logf[1200];
