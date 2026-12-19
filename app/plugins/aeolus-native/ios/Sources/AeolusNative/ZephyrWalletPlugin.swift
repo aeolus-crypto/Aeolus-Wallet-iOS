@@ -570,7 +570,7 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
                 let state = AeolusBackground.stateLine(refresh: refresh, notifications: s.authorizationStatus,
                                                        lowPower: lowPower)
                     + " appInBackground=\(inBackground) engine=\(String(cString: zios_version()))"
-                call.resolve(["state": state, "log": BgLog.read()])
+                call.resolve(["state": state, "log": BgLog.read() + "\n\n=== Tor ===\n" + TorService.diagnostics])
             }
         }
     }
