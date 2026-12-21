@@ -1,11 +1,7 @@
 #!/usr/bin/env python3
-"""Syntax-check the JavaScript embedded in the native plugins' Swift multi-line strings.
+"""Syntax-check the JavaScript embedded in Swift multi-line strings.
 
-A JS syntax error in one of these scripts fails silently on the phone (the whole script is
-skipped), so the notch layout or the window.Android bridge just disappears. This runs every
-\"\"\" block through `node --check`.
-
-Usage: python3 -I tests/swift_js_check.py <dir with .swift files>
+Usage: swift_js_check.py <dir with .swift files>
 """
 import pathlib
 import re
