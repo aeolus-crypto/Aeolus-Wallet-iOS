@@ -1,14 +1,12 @@
 import Foundation
 import ZephyrIOS
 
-/// Thin Swift layer over the engine's C interface (zephyr_ios.h).
 enum Engine {
     struct Failure: LocalizedError {
         let message: String
         var errorDescription: String? { message }
     }
 
-    /// An error's text for logs, capped (engine errors can be long).
     static func message(_ e: Error) -> String {
         let m = (e as? LocalizedError)?.errorDescription ?? e.localizedDescription
         let t = m.isEmpty ? String(describing: type(of: e)) : m
@@ -17,7 +15,6 @@ enum Engine {
 
     typealias ErrOut = UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>
 
-    /// Takes ownership of a string the engine returned (wiped and freed by zios_free).
     static func take(_ p: UnsafeMutablePointer<CChar>?) -> String? {
         guard let p else { return nil }
         let s = String(cString: p)
@@ -25,7 +22,6 @@ enum Engine {
         return s
     }
 
-    /// Runs an engine call that returns a JSON object string, or throws its error message.
     static func json(_ call: (ErrOut) -> UnsafeMutablePointer<CChar>?) throws -> [String: Any] {
         var err: UnsafeMutablePointer<CChar>? = nil
         let r = withUnsafeMutablePointer(to: &err) { call($0) }
@@ -36,7 +32,6 @@ enum Engine {
         return o
     }
 
-    /// Runs an engine call that returns a string.
     static func string(_ call: (ErrOut) -> UnsafeMutablePointer<CChar>?) throws -> String {
         var err: UnsafeMutablePointer<CChar>? = nil
         let r = withUnsafeMutablePointer(to: &err) { call($0) }
@@ -44,14 +39,12 @@ enum Engine {
         return s
     }
 
-    /// Runs an engine call that returns 0 on success.
     static func check(_ call: (ErrOut) -> Int32) throws {
         var err: UnsafeMutablePointer<CChar>? = nil
         let rc = withUnsafeMutablePointer(to: &err) { call($0) }
         if rc != 0 { throw Failure(message: take(err) ?? "unknown native error") }
     }
 
-    /// Runs an engine call that returns a wallet handle.
     static func wallet(_ call: (ErrOut) -> OpaquePointer?) throws -> OpaquePointer {
         var err: UnsafeMutablePointer<CChar>? = nil
         let w = withUnsafeMutablePointer(to: &err) { call($0) }
@@ -64,7 +57,6 @@ enum Engine {
         return String(decoding: d, as: UTF8.self)
     }
 
-    /// Keys and cache data of an open wallet, as the files hold them.
     static func data(_ w: OpaquePointer, password: String) throws -> (keys: Data, cache: Data) {
         var k: UnsafeMutablePointer<UInt8>? = nil, c: UnsafeMutablePointer<UInt8>? = nil
         var kl = 0, cl = 0

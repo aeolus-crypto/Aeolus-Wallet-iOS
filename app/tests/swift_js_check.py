@@ -15,13 +15,11 @@ import tempfile
 
 BLOCK = re.compile(r'"""\n(.*?)\n\s*"""', re.S)
 
-
 def swift_to_js(body: str) -> str:
     body = re.sub(r'\\\([^)]*\)', 'x', body)  # string interpolation -> identifier
     body = re.sub(r'\\u\{([0-9a-fA-F]+)\}', lambda m: chr(int(m.group(1), 16)), body)
     return (body.replace('\\\\', '\0').replace('\\"', '"').replace('\\n', '\n')
                 .replace('\\t', '\t').replace('\0', '\\'))
-
 
 def main(root: str) -> int:
     checked, failed = 0, 0
@@ -39,7 +37,6 @@ def main(root: str) -> int:
                 print(f'FAIL {f}:{line}\n{r.stderr.strip()}')
     print(f'swift_js_check: {checked} embedded scripts, {failed} failed')
     return 1 if failed or checked == 0 else 0
-
 
 if __name__ == '__main__':
     sys.exit(main(sys.argv[1]))

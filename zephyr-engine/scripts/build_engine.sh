@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Builds the engine library, merges it with zephyr's and the depends prefix's static libraries
-# into work/out/<platform>/libzephyr_ios.a, and links the smoke test against that archive.
-# Usage: scripts/build_engine.sh <iphoneos|iphonesimulator>
 set -euo pipefail
 . "$(dirname "$0")/env.sh" "${1:-iphoneos}"
 
@@ -15,18 +12,15 @@ cmake -S "$ROOT/engine" -B "$EB" -G "Unix Makefiles" \
   -DZEPHYR_CPP="$ZCPP" -DZEPHYR_SRC="$Z" -DZEPHYR_BUILD="$ZB" -DZIOS_SOURCES="$SOURCES"
 make -C "$EB" -j"$NPROC" VERBOSE=1
 
-# the archives to merge: the engine, zephyr's libraries as zephyr-cpp lists them, the depends libraries
 LIBS=("$EB/libzephyr_engine.a")
 for LIB in $(grep -o '\${MONERO_PROJECT_BUILD}/[^)[:space:]]*\.a' "$ZCPP/CMakeLists.txt" | sort -u); do
   F="$ZB/${LIB#\$\{MONERO_PROJECT_BUILD\}/}"
   [ -f "$F" ] && LIBS+=("$F")
 done
-# zephyr's liboracle.a (pricing records) is not in zephyr-cpp's list; myzephyr-java links it too
 LIBS+=("$ZB/src/oracle/liboracle.a")
 for F in "$ZIOS_PREFIX"/lib/libboost_*.a; do LIBS+=("$F"); done
 for N in ssl crypto sodium unbound expat; do LIBS+=("$ZIOS_PREFIX/lib/lib$N.a"); done
-# built-in Tor (engine/zephyr_ios_tor.c): it must not define a symbol that anything above defines
-# too (one copy would silently win at link time). OpenSSL is shared on purpose and is above.
+# Tor must not define a symbol the engine already defines.
 TORLIBS=("$ZIOS_PREFIX/lib/libtor.a" "$ZIOS_PREFIX/lib/libevent.a")
 syms() { xcrun nm -gUj "$@" 2>/dev/null | grep -v -e ':$' -e '^$' | sort -u; }
 DUPS="$(comm -12 <(syms "${TORLIBS[@]}") <(syms "${LIBS[@]}"))"
@@ -43,7 +37,6 @@ xcrun libtool -static -no_warning_for_no_symbols -o "$OUT/libzephyr_ios.a" "${LI
 cp "$ROOT/engine/zephyr_ios.h" "$ROOT/engine/module.modulemap" "$OUT/include/"
 ls -l "$OUT/libzephyr_ios.a"
 
-# link the smoke test: every symbol the wallet needs must resolve
 if [ "$ZIOS_PLATFORM" = iphonesimulator ]; then T="arm64-apple-ios$ZIOS_MIN_IOS-simulator"; else T="arm64-apple-ios$ZIOS_MIN_IOS"; fi
 xcrun --sdk "$ZIOS_PLATFORM" clang -target "$T" -O1 \
   "$ROOT/engine/smoke_test.c" -I"$ROOT/engine" "$OUT/libzephyr_ios.a" \

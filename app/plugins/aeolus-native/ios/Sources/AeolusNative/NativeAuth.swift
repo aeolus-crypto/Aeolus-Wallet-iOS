@@ -2,16 +2,9 @@ import Foundation
 import CommonCrypto
 import CryptoKit
 
-/// Native send PIN, the iOS counterpart of the Android plugin's enrollSendPin / authorizeSend.
-/// The verifier lives in its own Keychain service that the page cannot read or write (it is not
-/// SecureStorage), so an injected script cannot plant a verifier for a PIN it chose.
-///
-///   key   = PBKDF2-HMAC-SHA256(pin + ":" + pepperB64, salt, iterations, 32 bytes)
-///   token = AES-256-GCM(key, nonce = 12 zero bytes, "zephyr_pin_verify")  (ciphertext || tag)
-///   verifier = "v2$" + iterations + "$" + base64(token)      (PinVerifier.java, index.html hashPin)
-///
-/// Failures share one limiter: 5 free tries, then 30 s doubling up to 1 h.
-/// A successful authorizeSend allows ONE relayPrepared within 180 s.
+// key = PBKDF2-HMAC-SHA256(pin + ":" + pepperB64, salt, iterations, 32 bytes)
+// verifier = "v2$" + iterations + "$" + base64(AES-256-GCM(key, zero nonce, "zephyr_pin_verify"))
+// Must match hashPin in index.html.
 enum NativeAuth {
     static let keychain = Keychain(service: "com.aeolus.wallet.nativeauth")
     static let iterations = 600_000
@@ -19,8 +12,6 @@ enum NativeAuth {
     private static let window: TimeInterval = 180
     private static let lock = NSLock()
     private static var authUntil: Date = .distantPast
-    /// Face ID / Touch ID on the send review (v1.1): a prompt opened as "Confirm send" whose Secure
-    /// Enclave signature verified arms ONE grant for 60 s; authorizeSend({bio:true}) spends it.
     private static var bioGrantUntil: Date = .distantPast
     private static let bioGrantWindow: TimeInterval = 60
 
@@ -41,7 +32,6 @@ enum NativeAuth {
         return left > 0 ? left : nil
     }
 
-    /// Records a failed check; returns ms locked (0 = not locked yet).
     private static func recordFail() -> Int64 {
         let fails = int("fails") + 1
         let lockMs: Int64 = fails >= 5 ? min(3_600_000, Int64(30_000) << min(fails - 5, 7)) : 0
@@ -87,15 +77,13 @@ enum NativeAuth {
         guard parts.count == 3, let it = Int(parts[1]), it >= minIterations, it <= maxIterations,
               let want = Data(base64Encoded: String(parts[2])),
               let got = try? token(pin: pin, pepperB64: pepper, salt: salt, iterations: it) else { return false }
-        // constant-time comparison
+        // Constant-time comparison.
         guard got.count == want.count else { return false }
         var diff: UInt8 = 0
         for i in 0..<got.count { diff |= got[got.startIndex + i] ^ want[want.startIndex + i] }
         return diff == 0
     }
 
-    /// The pepper, unwrapped from its Secure Enclave envelope (an older build's plain pepper is
-    /// wrapped on first use). nil when missing or when the envelope can't be opened.
     private static func storedPepper() -> String? {
         guard let stored = keychain.getString("pepper"), let p = PepperWrap.unwrap(stored, .native) else { return nil }
         if !PepperWrap.isWrapped(stored), let w = PepperWrap.wrap(p, .native) { keychain.set("pepper", string: w) }
@@ -117,7 +105,7 @@ enum NativeAuth {
                 let l = recordFail()
                 return .fail(reason: l > 0 ? "locked" : "wrong", retryMs: l > 0 ? l : nil)
             }
-            if oldPin == pin { clearFails(); return .ok }   // already enrolled
+            if oldPin == pin { clearFails(); return .ok }
         }
         let pepper = random(32).base64EncodedString(), salt = random(16)
         guard let tok = try? token(pin: pin, pepperB64: pepper, salt: salt, iterations: iterations) else {
@@ -130,14 +118,11 @@ enum NativeAuth {
         return ok ? .ok : .fail(reason: "error", retryMs: nil)
     }
 
-    /// Called by the shell only after Biometric.prompt(reason: "Confirm send") returned .ok.
     static func armBioGrant() {
         lock.lock(); defer { lock.unlock() }
         bioGrantUntil = Date().addingTimeInterval(bioGrantWindow)
     }
 
-    /// The send PIN's stand-in after a verified Face ID / Touch ID: same 180 s window as a PIN.
-    /// Needs an enrolled send PIN and no PIN lock-out, and uses up the grant either way.
     static func authorizeBio() -> Result {
         lock.lock(); defer { lock.unlock() }
         let granted = Date() < bioGrantUntil
@@ -162,7 +147,6 @@ enum NativeAuth {
         return .fail(reason: l > 0 ? "locked" : "wrong", retryMs: l > 0 ? l : nil)
     }
 
-    /// True once per authorize(), within the window.
     static func consume() -> Bool {
         lock.lock(); defer { lock.unlock() }
         let ok = Date() < authUntil
@@ -170,14 +154,12 @@ enum NativeAuth {
         return ok
     }
 
-    /// A new send is being built or one was dropped: an earlier PIN entry must not carry over.
     static func disarm() {
         lock.lock(); defer { lock.unlock() }
         authUntil = .distantPast
         bioGrantUntil = .distantPast
     }
 
-    /// Wallet wipe: forget the send PIN too.
     static func clear() {
         lock.lock(); defer { lock.unlock() }
         keychain.clear()
@@ -187,9 +169,6 @@ enum NativeAuth {
     }
 }
 
-/// Keychain items outlive an uninstall on iOS, app files and UserDefaults do not. On the first
-/// launch of an install, drop what a previous install left in the Keychain, so a reinstall starts
-/// clean (as on Android, where uninstalling deletes everything).
 enum InstallGuard {
     private static let lock = NSLock()
     private static var done = false
@@ -203,7 +182,7 @@ enum InstallGuard {
         NativeAuth.keychain.clear()
         WalletStore.keychain.clear()
         SecureStoragePlugin.keychain.clear()
-        WatchStore.keychain.clear()   // the Keychain survives an uninstall; the background watcher does not
+        WatchStore.keychain.clear()
         PepperWrap.reset(.web)
         PepperWrap.reset(.native)
         BgState.clear()

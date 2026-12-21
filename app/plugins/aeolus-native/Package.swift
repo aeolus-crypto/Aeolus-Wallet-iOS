@@ -1,8 +1,6 @@
 // swift-tools-version: 5.9
 import PackageDescription
 
-// ios/Frameworks/ZephyrIOS.xcframework is the wallet engine built by zephyr-engine/ (CI puts it
-// there before building the app; it is not in git).
 let package = Package(
     name: "AeolusNative",
     platforms: [.iOS(.v15)],
@@ -25,7 +23,7 @@ let package = Package(
             resources: [.copy("Resources/cacert.pem")],
             linkerSettings: [
                 .linkedLibrary("c++"),
-                .linkedLibrary("z"),   // the built-in Tor (in ZephyrIOS) uses zlib
+                .linkedLibrary("z"),
                 .linkedFramework("Security"),
                 .linkedFramework("LocalAuthentication"),
                 .linkedFramework("MessageUI"),

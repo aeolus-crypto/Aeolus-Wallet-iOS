@@ -2,11 +2,6 @@ import Foundation
 import LocalAuthentication
 import Security
 
-/// Biometric unlock bound to a key, as on Android: a P-256 key in the Secure Enclave that can only
-/// be used after Face ID / Touch ID, and that iOS deletes when the enrolled biometrics change
-/// (.biometryCurrentSet). Success means the Secure Enclave signed a fresh challenge that verifies
-/// with the key's public key, not just that a callback said "true". After a new enrolment the key
-/// is gone: biometric unlock turns itself off and the user unlocks with the PIN and turns it on again.
 enum Biometric {
     private static let tag = Data("com.aeolus.wallet.biometric".utf8)
     private static let flags = Keychain(service: "com.aeolus.wallet.biometric")
@@ -65,7 +60,6 @@ enum Biometric {
 
     enum Outcome { case ok, failed, cancelled, invalidated }
 
-    /// "Face ID" or "Touch ID" (the page's own words say "fingerprint", as on Android); nil without either.
     static var name: String? {
         let c = LAContext()
         var e: NSError?
@@ -77,8 +71,6 @@ enum Biometric {
         }
     }
 
-    /// Shows Face ID / Touch ID and proves it with a Secure Enclave signature. Calls back on main.
-    /// reason: the line shown in the prompt ("Unlock Aeolus", "Confirm send").
     static func prompt(reason: String = "Unlock Aeolus", _ done: @escaping (Outcome) -> Void) {
         let finish: (Outcome) -> Void = { o in DispatchQueue.main.async { done(o) } }
         guard enabled, available else { finish(.failed); return }
@@ -97,12 +89,11 @@ enum Biometric {
             var ref: CFTypeRef?
             let st = SecItemCopyMatching(q as CFDictionary, &ref)
             if st == errSecItemNotFound {
-                // the enrolled biometrics changed: the key is gone
                 flags.set("enabled", string: "0")
                 finish(.invalidated)
                 return
             }
-            if st == errSecUserCanceled { finish(.cancelled); return }   // "Use PIN" or Cancel
+            if st == errSecUserCanceled { finish(.cancelled); return }
             guard st == errSecSuccess, let r = ref, CFGetTypeID(r) == SecKeyGetTypeID() else { finish(.failed); return }
             let key = r as! SecKey
             var challenge = [UInt8](repeating: 0, count: 32)

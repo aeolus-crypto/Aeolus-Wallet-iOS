@@ -2,15 +2,6 @@ import AVFoundation
 import Foundation
 import UIKit
 
-/// Keeps Aeolus running while it is minimized, so Background Sync can check for payments every
-/// 60 s like Android's foreground service. iOS only lets an app keep running in the background
-/// while it plays audio (UIBackgroundModes "audio"), so this plays silence, mixed with whatever
-/// else is playing (no Now Playing controls, no effect on music or calls).
-///
-/// Runs only while Background Sync and Payment Alerts are on and the app is in the background;
-/// stops the moment the app comes back. A swipe-away ends the process: after that only iOS's own
-/// occasional wake-ups (BGTaskScheduler) remain. Fine for a sideloaded app; App Store review
-/// would refuse background audio used this way.
 final class KeepAlive: NSObject {
     static let shared = KeepAlive()
 
@@ -19,13 +10,12 @@ final class KeepAlive: NSObject {
     static let runBudget: TimeInterval = 50
 
     private let q = DispatchQueue(label: "aeolus.keepalive")
-    private var player: AVAudioPlayer?      // q only
-    private var timer: DispatchSourceTimer? // q only
-    private var on = false                  // q only
+    private var player: AVAudioPlayer?
+    private var timer: DispatchSourceTimer?
+    private var on = false
     private let flag = NSLock()
     private var runningFlag = false
 
-    /// For the debug log's state line.
     var isRunning: Bool { flag.lock(); defer { flag.unlock() }; return runningFlag }
 
     private override init() {
@@ -37,9 +27,7 @@ final class KeepAlive: NSObject {
                        name: AVAudioSession.mediaServicesWereResetNotification, object: nil)
     }
 
-    /// The app went to the background with Background Sync on.
     func start() {
-        // A few seconds of guaranteed run time to get the audio going before iOS suspends us.
         var bgTask = UIBackgroundTaskIdentifier.invalid
         bgTask = UIApplication.shared.beginBackgroundTask(withName: "aeolus.keepalive") {
             UIApplication.shared.endBackgroundTask(bgTask)
@@ -62,7 +50,6 @@ final class KeepAlive: NSObject {
         }
     }
 
-    /// The app is back in front, or Background Sync was switched off / the wallet deleted.
     func stop(reason: String? = nil) {
         q.async { [self] in
             guard on else { return }
@@ -76,8 +63,6 @@ final class KeepAlive: NSObject {
             if let reason { BgLog.add(reason, dedupe: true) }
         }
     }
-
-    // MARK: - silent audio (q only)
 
     private func play() -> Bool {
         do {
@@ -116,7 +101,6 @@ final class KeepAlive: NSObject {
 
     private func setRunning(_ v: Bool) { flag.lock(); runningFlag = v; flag.unlock() }
 
-    /// 1 s of 8 kHz mono 16-bit silence as a WAV file.
     private static func silentWav() -> Data {
         let rate = 8000, samples = rate, dataLen = samples * 2
         var d = Data()

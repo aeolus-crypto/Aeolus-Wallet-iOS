@@ -1,7 +1,5 @@
 import Foundation
 
-/// USD per coin of ZPH, ZSD, ZRS and ZYS from the oracle pricing record of the node's latest block
-/// (the iOS counterpart of SpotValue.java: rates are atomic units, 1e12 per coin).
 enum SpotValue {
     private static let unit = Decimal(sign: .plus, exponent: 12, significand: 1)
 

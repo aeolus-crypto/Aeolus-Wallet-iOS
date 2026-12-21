@@ -2,22 +2,16 @@ import Foundation
 import Network
 import ZephyrIOS
 
-/// Built-in Tor for .onion nodes (Aeolus.Onion), the iOS counterpart of the Android app's TorService:
-/// tor runs inside the app (zephyr_ios_tor.c), no extra app needed. The page sees the same
-/// torStart / torStatus as on Android: "OFF" | "STARTING" | "ON".
 enum TorService {
     private static let lock = NSLock()
     private static var started = false
     private static var lastError: String?
 
-    /// Library/Application Support/tor: tor's state and directory cache (no keys of ours), kept out
-    /// of backups. A warm cache makes later starts much faster.
     private static var dataDir: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         return base.appendingPathComponent("tor", isDirectory: true)
     }
 
-    /// Starts tor once for the rest of the process; returns at once.
     @discardableResult
     static func start() -> String {
         lock.lock()
@@ -58,8 +52,6 @@ enum TorService {
         return p > 0 && p < 65536 ? UInt16(p) : nil
     }
 
-    /// For Email Debug Log: state, progress, SOCKS port and the last lines of tor's own log
-    /// (relay and directory notices; no wallet data).
     static var diagnostics: String {
         var code: Int32 = 0
         let st = zios_tor_state(&code)
@@ -77,15 +69,10 @@ enum TorService {
     static func isOnion(_ host: String?) -> Bool { host?.lowercased().hasSuffix(".onion") ?? false }
 }
 
-/// A local TCP port per onion node that forwards each connection through tor's SOCKS5 port
-/// (as the Android plugin's OnionForwarder). The wallet engine and URLSession then talk plain
-/// http to 127.0.0.1:<port>; only tor ever resolves or reaches the .onion. One forwarder per
-/// host:port, for the rest of the process, so the engine's daemon URL stays the same.
 final class OnionForwarder {
     private static let lock = NSLock()
     private static var all: [String: OnionForwarder] = [:]
 
-    /// http://127.0.0.1:<port> for this onion node (tor is started if it is not running).
     static func localBase(host: String, port: Int) throws -> URL {
         TorService.start()
         let key = "\(host.lowercased()):\(port)"
@@ -137,16 +124,14 @@ final class OnionForwarder {
         }
     }
 
-    /// The listener's port once it is up (3 s at most the first time; at once afterwards).
     private func waitReady() -> UInt16? {
-        if ready.wait(timeout: .now() + 3) == .success { ready.signal() }   // leave it open for the next caller
+        if ready.wait(timeout: .now() + 3) == .success { ready.signal() }
         return queue.sync { failed ? nil : localPort }
     }
 
     private func accept(_ client: NWConnection) {
-        // bound to 127.0.0.1 with acceptLocalOnly: only this device can connect
         guard let socks = TorService.socksPort, let sp = NWEndpoint.Port(rawValue: socks) else {
-            client.cancel(); return   // tor not ready yet: the caller sees a connection error and retries
+            client.cancel(); return
         }
         let up = NWConnection(host: "127.0.0.1", port: sp, using: .tcp)
         client.start(queue: queue)
@@ -159,7 +144,6 @@ final class OnionForwarder {
         }
     }
 
-    /// SOCKS5, no auth, CONNECT by domain name (tor resolves the .onion itself).
     private func socksHandshake(_ c: NWConnection, _ cb: @escaping (Bool) -> Void) {
         let name = Array(host.utf8)
         guard name.count < 256 else { cb(false); return }

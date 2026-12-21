@@ -4,18 +4,6 @@ import UIKit
 import WebKit
 import Capacitor
 
-/// The iOS counterpart of the Android activity's extras, so index.html runs unchanged:
-///  - window.Android: biometric unlock, sensitive clipboard copy and "Delete wallet" wipe
-///    (Android: WalletBridge), injected before the page's own scripts run;
-///  - window.Android.emailDebugLog (Settings -> Email Debug Log): Mail, or the share sheet;
-///  - window.AndroidSettings.openAppSettings (the QR scanner uses the WebView camera on iOS);
-///  - Background Sync / Payment Alerts rows stay visible; their note text is replaced with the iOS one;
-///  - the WebView may use the camera (QR scanner) and nothing else: no microphone;
-///  - privacy shield (Android: FLAG_SECURE): a cover over the app in the app switcher and while
-///    the screen is recorded or mirrored. iOS lets no app block screenshots themselves.
-/// Android's JavaScript interface answers synchronously; WebKit's message handlers do not. So the
-/// read-only answers (biometric available / enabled) are kept in the page and refreshed by
-/// native code, and the commands are posted as messages.
 @objc(AeolusShellPlugin)
 public class AeolusShellPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "AeolusShellPlugin"
@@ -49,11 +37,9 @@ public class AeolusShellPlugin: CAPPlugin, CAPBridgedPlugin {
             ucc.addUserScript(w)
             words = w
         }
-        // Camera only (Android: onPermissionRequest grants VIDEO_CAPTURE and denies the rest).
         let g = MediaGuard(forwardingTo: web.uiDelegate, appScheme: bridge?.config.localURL.scheme)
         mediaGuard = g
         web.uiDelegate = g
-        // in case the first page load had already begun when the plugin loaded
         web.evaluateJavaScript(script.source, completionHandler: nil)
         web.evaluateJavaScript(layout.source, completionHandler: nil)
         if let words { web.evaluateJavaScript(words.source, completionHandler: nil) }
@@ -64,8 +50,6 @@ public class AeolusShellPlugin: CAPPlugin, CAPBridgedPlugin {
         nc.addObserver(self, selector: #selector(captureChanged), name: UIScreen.capturedDidChangeNotification, object: nil)
         captureChanged()
     }
-
-    // MARK: - page bridge
 
     private static func pageScript(bioAvailable: Bool, bioEnabled: Bool) -> String {
         """
@@ -91,11 +75,6 @@ public class AeolusShellPlugin: CAPPlugin, CAPBridgedPlugin {
         """
     }
 
-    /// Keeps the page clear of the notch / Dynamic Island and the home indicator. The web view
-    /// is edge to edge on iOS (Android lays the page out below its status bar instead), so the
-    /// page opts in to the safe-area insets and every full-screen layer stays inside them:
-    /// pages start below the notch and end above the home bar; the bottom tab bar keeps its
-    /// background under the home bar. index.html itself stays the same as on Android.
     private static let safeAreaScript = """
         (function(){
           if (document.getElementById('aeolus-ios-safe-area')) return;
@@ -120,8 +99,6 @@ public class AeolusShellPlugin: CAPPlugin, CAPBridgedPlugin {
         })();
         """
 
-    /// The page (the same as on Android) says "fingerprint"; on an iPhone it is Face ID or Touch ID.
-    /// Rewrites only visible text, never what is typed into a box.
     private static func bioWordsScript(_ name: String) -> String {
         """
         (function(){
@@ -156,7 +133,6 @@ public class AeolusShellPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     fileprivate func handle(_ message: WKScriptMessage) {
-        // Only the app's own page, in the main frame.
         guard message.frameInfo.isMainFrame,
               message.frameInfo.securityOrigin.protocol == bridge?.config.localURL.scheme,
               let body = message.body as? [String: Any], let cmd = body["cmd"] as? String else { return }
@@ -165,8 +141,6 @@ public class AeolusShellPlugin: CAPPlugin, CAPBridgedPlugin {
             Biometric.setEnabled((body["on"] as? Bool) ?? false)
             refreshBio()
         case "showBiometricPrompt":
-            // "send": the Send / Swap review (v1.1). Only this prompt arms the one-time native grant that
-            // authorizeSend({bio:true}) spends; the page's "Use PIN" path needs reason 'cancel'.
             let send = (body["purpose"] as? String) == "send"
             Biometric.prompt(reason: send ? "Confirm send" : "Unlock Aeolus") { [weak self] outcome in
                 switch outcome {
@@ -182,7 +156,6 @@ public class AeolusShellPlugin: CAPPlugin, CAPBridgedPlugin {
             }
         case "copySensitive":
             if let t = body["text"] as? String, !t.isEmpty {
-                // local only (no Universal Clipboard), gone after 60 s
                 UIPasteboard.general.setItems([["public.utf8-plain-text": t]],
                                               options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(60)])
             }
@@ -197,9 +170,6 @@ public class AeolusShellPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    /// Mail with the address, subject and log filled in (nothing is sent until the user taps Send);
-    /// without a Mail account, the share sheet with the log as a text file. Last 200k characters,
-    /// as on Android.
     private func emailDebugLog(_ text: String) {
         let log = text.count > 200_000 ? String(text.suffix(200_000)) : text
         guard let vc = bridge?.viewController else { return }
@@ -238,8 +208,6 @@ public class AeolusShellPlugin: CAPPlugin, CAPBridgedPlugin {
             "try{window.__aeolusSetBio(\(Biometric.available),\(Biometric.enabled))}catch(e){}", completionHandler: nil)
     }
 
-    // MARK: - privacy shield
-
     @objc private func resignActive() { inactive = true; updateCover() }
     @objc private func becomeActive() { inactive = false; updateCover() }
     @objc private func captureChanged() { updateCover() }
@@ -270,7 +238,6 @@ public class AeolusShellPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 }
 
-/// WKUserContentController keeps its handlers strongly; this keeps the plugin out of that cycle.
 private final class WeakHandler: NSObject, WKScriptMessageHandler {
     weak var target: AeolusShellPlugin?
     init(_ t: AeolusShellPlugin) { target = t }
@@ -279,8 +246,6 @@ private final class WeakHandler: NSObject, WKScriptMessageHandler {
     }
 }
 
-/// Grants the page's camera request (QR scanner) and denies anything with the microphone; every
-/// other WKUIDelegate call goes on to Capacitor's own delegate.
 private final class MediaGuard: NSObject, WKUIDelegate {
     private weak var next: WKUIDelegate?
     private let appScheme: String?
@@ -315,7 +280,6 @@ private final class MailDelegate: NSObject, MFMailComposeViewControllerDelegate 
     }
 }
 
-/// The share sheet's item: the log file, with the email subject for mail apps.
 private final class DebugLogItem: NSObject, UIActivityItemSource {
     let file: URL
     let subject: String

@@ -1,10 +1,6 @@
 import Foundation
 import Security
 
-/// Generic-password items in the app's Keychain, never migrated to another device (no iCloud
-/// Keychain, not in backups restored elsewhere). By default an item is readable only while the
-/// device is unlocked; only the background payment watcher (WatchStore, view key only) asks for
-/// "after first unlock" so it can run while the phone is locked.
 struct Keychain {
     let service: String
     var accessible: CFString = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
@@ -60,7 +56,6 @@ struct Keychain {
         return st == errSecSuccess || st == errSecItemNotFound
     }
 
-    /// Removes every item of this service.
     @discardableResult
     func clear() -> Bool {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service]

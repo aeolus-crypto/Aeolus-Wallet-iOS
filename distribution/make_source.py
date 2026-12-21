@@ -18,7 +18,6 @@ REPO = "https://github.com/aeolus-crypto/Aeolus-Wallet-iOS"
 ICON = "https://raw.githubusercontent.com/aeolus-crypto/Aeolus-Wallet-iOS/main/design/master_1024.png"
 TINT = "#2F6BFF"
 
-
 def app_info_plist(ipa):
     with zipfile.ZipFile(ipa) as z:
         names = [n for n in z.namelist()
@@ -26,7 +25,6 @@ def app_info_plist(ipa):
         if len(names) != 1:
             raise SystemExit(f"expected one Payload/*.app/Info.plist, found {names}")
         return plistlib.loads(z.read(names[0]))
-
 
 def main():
     ap = argparse.ArgumentParser()
@@ -81,7 +79,6 @@ def main():
         f.write("\n")
     v = source["apps"][0]["versions"][0]
     print(f"{a.out}: {info['CFBundleIdentifier']} {v['version']} ({v['buildVersion']}), {v['size']} bytes")
-
 
 if __name__ == "__main__":
     main()

@@ -5,7 +5,6 @@ import UserNotifications
 import Capacitor
 import ZephyrIOS
 
-// Listener callbacks from the engine (C function pointers): hand off to the plugin and return.
 private func zwProgress(_ ctx: UnsafeMutableRawPointer?, _ h: UInt64, _ s: UInt64, _ e: UInt64, _ p: Double) {
     guard let ctx else { return }
     Unmanaged<ZephyrWalletPlugin>.fromOpaque(ctx).takeUnretainedValue().onProgress(h, s, e, p)
@@ -24,14 +23,6 @@ private func zwOutput(_ ctx: UnsafeMutableRawPointer?, _ spent: Int32, _ h: Int6
         .onOutput(spent != 0, h, txid.map { String(cString: $0) })
 }
 
-/// Bridges the Zephyr wallet engine to the web UI: the iOS counterpart of the Android plugin
-/// com.aeolus.wallet.ZephyrWalletPlugin, with the same methods, results and "wallet" events, so
-/// zephyr-native.js and index.html run unchanged.
-///
-/// Threading (as on Android):
-///  - every wallet call runs on ONE serial queue (walletQ); calls block and never overlap;
-///  - stopSyncing runs on controlQ so it can reach a sync that is blocking walletQ;
-///  - listener callbacks only hand off to eventQ and return.
 @objc(ZephyrWalletPlugin)
 public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "ZephyrWalletPlugin"
@@ -54,13 +45,10 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
     private let eventQ = DispatchQueue(label: "zw-events")
     private let store = WalletStore()
 
-    /// walletQ only.
     private var wallet: OpaquePointer?
-    /// walletQ only: the send built by prepareTxs and waiting for review + PIN (the engine holds it).
     private var preparedToken: String?
     private var preparedAt = Date.distantPast
     private static let preparedTTL: TimeInterval = 180
-    /// Read by controlQ (stopSyncing) under liveLock; cleared under the lock before the wallet is freed.
     private let liveLock = NSLock()
     private var live: OpaquePointer?
     private let flags = NSLock()
@@ -96,7 +84,6 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
                                                name: UIApplication.didEnterBackgroundNotification, object: nil)
     }
 
-    /// Save and close on termination, but never hold the main thread for more than 3 s.
     @objc private func willTerminate() {
         stopRequested = true
         stopLive()
@@ -105,7 +92,6 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
         _ = done.wait(timeout: .now() + 3)
     }
 
-    /// Save once when the app leaves the screen: iOS may end it without warning afterwards.
     @objc private func didEnterBackground() {
         let task = UIApplication.shared.beginBackgroundTask(withName: "zw-persist", expirationHandler: nil)
         walletQ.async { [weak self] in
@@ -114,9 +100,6 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    // MARK: - node HTTP for the UI
-
-    /// POSTs JSON to a built-in node. In: {url, body, timeoutMs}. Out: {status, body}. "timeout" on a timeout.
     @objc func httpPost(_ call: CAPPluginCall) {
         let url = call.getString("url") ?? "", body = call.getString("body") ?? ""
         let timeout = Double(max(1000, min(call.getInt("timeoutMs") ?? 12000, 60000))) / 1000
@@ -138,9 +121,6 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    // MARK: - built-in Tor (.onion nodes)
-
-    /// Starts the built-in Tor (once per launch) and returns at once: {status: OFF | STARTING | ON}.
     @objc func torStart(_ call: CAPPluginCall) {
         DispatchQueue.global(qos: .userInitiated).async {
             let s = TorService.start()
@@ -154,10 +134,6 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    // MARK: - commands
-
-    /// Replaces the old "loadWasm". The engine is linked in; this runs its slow-hash known-answer
-    /// self-test once, and refuses to start a wallet on a build whose key derivation is wrong.
     @objc func warmUp(_ call: CAPPluginCall) {
         walletQ.async { [self] in
             do {
@@ -169,7 +145,7 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    private var selfTestPassed = false   // walletQ / keysQ: set once
+    private var selfTestPassed = false
 
     private func selfTest() throws {
         if selfTestPassed { return }
@@ -177,7 +153,7 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
             throw Engine.Failure(message: "Wallet engine self-test failed on this device")
         }
         selfTestPassed = true
-        AeolusBackground.markEngineVerified()   // background runs only start on a build that passed this
+        AeolusBackground.markEngineVerified()
     }
 
     @objc func open(_ call: CAPPluginCall) {
@@ -190,7 +166,6 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
                 let info = try Engine.json { zios_wallet_info(wallet, $0) }
                 call.resolve(["address": info["address"] ?? "", "viewKey": info["viewKey"] ?? "",
                               "viewOnly": info["viewOnly"] ?? false])
-                // Background Sync is on but its watch wallet is missing (a failed run, say): rebuild it.
                 if let src = watchSource() { AeolusBackground.walletOpened(src) }
             } catch {
                 call.reject(Self.msg(error))
@@ -210,11 +185,9 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    /// The listener is attached when the wallet opens; this only keeps the old command working.
     @objc func setListener(_ call: CAPPluginCall) { call.resolve(["ok": true]) }
 
-    /// Syncs from the wallet's OWN height; the UI's startHeight is ignored on purpose (starting above
-    /// the wallet's real height would skip blocks and lose outputs).
+    // The UI's startHeight is ignored: starting above the wallet's own height would lose outputs.
     @objc func sync(_ call: CAPPluginCall) {
         walletQ.async { [self] in
             stopRequested = false
@@ -226,7 +199,6 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
                 r["ok"] = true
                 call.resolve(r)
             } catch {
-                // Not an error for the UI: a sync ended by stopSyncing() or by a wipe meanwhile.
                 if stopRequested || wiped {
                     var o: [String: Any] = ["ok": true]
                     if !stopRequested { o["cancelled"] = true }
@@ -238,12 +210,10 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    /// A brand-new wallet's keys: {address, mnemonic, viewKey}. Never written to disk.
     @objc func createKeys(_ call: CAPPluginCall) {
         keysQ.async { Self.keys(call, phrase: nil) }
     }
 
-    /// The keys of an existing seed phrase: {address, mnemonic, viewKey}.
     @objc func restoreKeys(_ call: CAPPluginCall) {
         let phrase = call.getString("phrase") ?? ""
         keysQ.async { Self.keys(call, phrase: phrase) }
@@ -256,7 +226,6 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
             if let p = phrase, p.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 throw Engine.Failure(message: "Enter your seed phrase")
             }
-            // Lookahead 1/1: this wallet only exists to read the address and keys.
             var c: [String: Any] = ["password": "", "networkType": 0, "accountLookahead": 1, "subaddressLookahead": 1]
             if let p = phrase { c["mnemonic"] = p.trimmingCharacters(in: .whitespacesAndNewlines) } else { c["language"] = "English" }
             let h = try Engine.create(config: c)
@@ -266,11 +235,10 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
             call.resolve(["ok": true, "address": info["address"] ?? "", "mnemonic": mnemonic,
                           "viewKey": info["viewKey"] ?? ""])
         } catch {
-            call.reject(msg(error))   // never log the phrase
+            call.reject(msg(error))
         }
     }
 
-    /// New subaddress of account 0 (after making sure at least minCount exist), then save.
     @objc func createSubaddress(_ call: CAPPluginCall) {
         let label = call.getString("label") ?? "", minCount = call.getInt("minCount") ?? 0
         walletQ.async { [self] in
@@ -286,7 +254,6 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    /// USD price of one ZPH, ZSD, ZRS and ZYS from the node's latest pricing record.
     @objc func getPrices(_ call: CAPPluginCall) {
         let node = call.getString("nodeUrl") ?? ""
         Task {
@@ -313,7 +280,6 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
         walletQuery(call) { w in try Engine.json { zios_wallet_reserve_info(w, $0) } }
     }
 
-    /// Full address check including the Keccak checksum: {valid, reason}.
     @objc func validateAddress(_ call: CAPPluginCall) {
         let a = call.getString("address") ?? ""
         var reason: UnsafeMutablePointer<CChar>? = nil
@@ -324,7 +290,6 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
         call.resolve(r)
     }
 
-    /// Own queue: it has to get past a sync that is blocking walletQ.
     @objc func stopSyncing(_ call: CAPPluginCall) {
         stopRequested = true
         controlQ.async { [self] in
@@ -332,8 +297,6 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
             call.resolve(["ok": true])
         }
     }
-
-    // MARK: - native send PIN
 
     @objc func enrollSendPin(_ call: CAPPluginCall) {
         let pin = call.getString("pin") ?? "", old = call.getString("oldPin") ?? ""
@@ -357,11 +320,6 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    // MARK: - two-step send (as on Android)
-
-    /// Step 1: builds and signs WITHOUT broadcasting, so the review screen shows the exact fee.
-    /// In: {txConfigJson, nodeUrl, sweep}. Out: {token, fee, amount, count, ttlMs, minted?}.
-    /// Any earlier PIN entry is cancelled: the PIN has to be entered for THIS review.
     @objc func prepareTxs(_ call: CAPPluginCall) {
         let json = call.getString("txConfigJson") ?? "{}", node = call.getString("nodeUrl") ?? ""
         let sweep = call.getBool("sweep") ?? false
@@ -385,8 +343,6 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    /// Step 2: broadcasts what prepareTxs built. Needs the review's token, less than 180 s since
-    /// it was built, and a native PIN check (authorizeSend) that this call uses up.
     @objc func relayPrepared(_ call: CAPPluginCall) {
         let token = call.getString("token") ?? "", node = call.getString("nodeUrl") ?? ""
         guard NativeAuth.consume() else {
@@ -409,11 +365,9 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
                     do { try connect(w, node, "", "") } catch { zios_wallet_discard_prepared(w); throw error }
                 }
                 let r = try Engine.json { zios_wallet_relay_prepared(w, $0) }
-                // Its change comes back as an incoming output: never announce it as a payment.
                 if let txs = r["txs"] as? [[String: Any]] {
                     AeolusBackground.recordOwn(txs.compactMap { $0["hash"] as? String })
                 }
-                // A sent transaction's secret key exists only in the cache: store it right away.
                 try? persist()
                 call.resolve(r)
             } catch {
@@ -422,7 +376,6 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    /// The review was closed without sending.
     @objc func discardPrepared(_ call: CAPPluginCall) {
         NativeAuth.disarm()
         walletQ.async { [self] in
@@ -431,12 +384,10 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    /// Rescans from {height} with the stored keys (no seed needed, works after a Face ID unlock).
-    /// A second tap while a rescan runs stops it (the page ignores the replaced call) and starts over.
     @objc func rescanWallet(_ call: CAPPluginCall) {
         let height = Self.blockArg(call, "height")
         stopRequested = true
-        stopLive()   // now, before this rescan can become the live one and stop itself
+        stopLive()
         walletQ.async { [self] in
             do {
                 guard let w = wallet else { throw Engine.Failure(message: "No wallet") }
@@ -462,8 +413,6 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    /// A block height from the page: a JS number (any NSNumber) or a numeric string; 0 otherwise.
-    /// (Android's getLong silently returned 0 for JS numbers, which made every rescan start at 0.)
     private static func blockArg(_ call: CAPPluginCall, _ key: String) -> UInt64 {
         let v = call.options[key]
         var d: Double = 0
@@ -472,7 +421,6 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
         return d.isFinite && d > 0 ? UInt64(min(d, 1e15)) : 0
     }
 
-    /// walletQ only.
     private func clearPrepared() {
         preparedToken = nil
         preparedAt = .distantPast
@@ -482,7 +430,7 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
     private static func randomHex(_ n: Int) -> String {
         var b = [UInt8](repeating: 0, count: n)
         if SecRandomCopyBytes(kSecRandomDefault, n, &b) != errSecSuccess {
-            for i in 0..<n { b[i] = UInt8.random(in: 0...255) }   // SystemRandomNumberGenerator: also a CSPRNG
+            for i in 0..<n { b[i] = UInt8.random(in: 0...255) }
         }
         return b.map { String(format: "%02x", $0) }.joined()
     }
@@ -504,16 +452,14 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    /// "Forget this wallet": drop the stored keys and cache.
     @objc func wipe(_ call: CAPPluginCall) {
         Self.wipeFromNative()
         call.resolve(["ok": true])
     }
 
-    /// Deletes the stored wallet and closes the open one WITHOUT saving it. Any thread, any time.
     static func wipeFromNative() {
         NativeAuth.clear()
-        AeolusBackground.wipeAll()   // the background watch wallet, its Keychain item and its settings
+        AeolusBackground.wipeAll()
         WalletStore().wipeFiles()
         guard let p = shared else { return }
         p.stopRequested = true
@@ -526,14 +472,10 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    // MARK: - background payment alerts (see BackgroundSync.swift)
-
-    /// Background Sync switch. {fromNow, askBattery}: askBattery is Android-only. Switching on needs the
-    /// open wallet and Background App Refresh; the page shows the error text when it cannot start.
     @objc func startBackgroundSync(_ call: CAPPluginCall) {
         let fromNow = call.getBool("fromNow") ?? false
         DispatchQueue.main.async { [self] in
-            let refresh = UIApplication.shared.backgroundRefreshStatus   // main thread only
+            let refresh = UIApplication.shared.backgroundRefreshStatus
             walletQ.async { [self] in
                 do {
                     call.resolve(try AeolusBackground.start(fromNow: fromNow, source: watchSource(), refresh: refresh))
@@ -544,13 +486,11 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    /// Background Sync off: the watch wallet and everything of it is deleted.
     @objc func stopBackgroundSync(_ call: CAPPluginCall) {
         AeolusBackground.stop()
         call.resolve(["ok": true])
     }
 
-    /// {enabled}: Payment Alerts switch.
     @objc func setPaymentAlerts(_ call: CAPPluginCall) {
         let on = call.getBool("enabled") ?? true
         walletQ.async { [self] in
@@ -559,10 +499,9 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    /// Background Sync's log for Email Debug Log: {state, log}. Counts, heights and reasons only.
     @objc func getBgLog(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
-            let app = UIApplication.shared   // main thread only
+            let app = UIApplication.shared
             let refresh = app.backgroundRefreshStatus
             let inBackground = app.applicationState == .background
             let lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
@@ -575,7 +514,6 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    /// walletQ only: the open wallet's address and private view key, for the view-only watch wallet.
     private func watchSource() -> AeolusBackground.Source? {
         guard let w = wallet,
               let info = try? Engine.json({ zios_wallet_info(w, $0) }),
@@ -583,8 +521,6 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
               let v = info["viewKey"] as? String, v.count == 64 else { return nil }
         return AeolusBackground.Source(address: a, viewKey: v)
     }
-
-    // MARK: - internals (walletQ only unless noted)
 
     private func walletQuery(_ call: CAPPluginCall, _ f: @escaping (OpaquePointer) throws -> [String: Any]) {
         walletQ.async { [self] in
@@ -601,14 +537,12 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
         if url.isEmpty {
             try Engine.check { zios_wallet_set_daemon(w, nil, nil, nil, $0) }
         } else {
-            // a .onion node: the engine talks to the local Tor forwarder (http://127.0.0.1:<port>)
             let daemon = try NodeAllowlist.dial(url).absoluteString
             try Engine.check { zios_wallet_set_daemon(w, daemon, user, pass, $0) }
-            AeolusBackground.rememberNode(url)   // background runs use the node the user is on
+            AeolusBackground.rememberNode(url)
         }
     }
 
-    /// controlQ / any thread: interrupts a running sync of the open wallet.
     private func stopLive() {
         liveLock.lock(); defer { liveLock.unlock() }
         if let w = live { zios_wallet_stop_syncing(w) }
@@ -626,7 +560,6 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
             ?? UInt64(max(0, (cfg["restoreHeight"] as? Int) ?? 0))
         var w: OpaquePointer?
 
-        // 1) Warm start: keys + cache from disk, no re-scan from the birthday.
         if store.hasWallet {
             do {
                 let (k, c) = try store.read()
@@ -647,7 +580,6 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
             }
         }
 
-        // 2) Cold start: rebuild from the mnemonic (or the view key) and scan from the birthday.
         if w == nil {
             var c: [String: Any] = ["password": password, "networkType": 0, "restoreHeight": restoreHeight]
             if wantSpend {
@@ -677,7 +609,6 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
         progressLock.lock(); lastProgressEmit = 0; progressLock.unlock()
     }
 
-    /// Keys + cache as two files, written atomically. Again after every sync and send.
     private func persist() throws {
         guard let w = wallet, !wiped else { return }
         let d = try Engine.data(w, password: try store.vaultPassword())
@@ -699,10 +630,7 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
         Engine.close(w)
     }
 
-    // MARK: - events (called on the engine's threads: hand off and return)
-
     fileprivate func onProgress(_ h: UInt64, _ s: UInt64, _ e: UInt64, _ p: Double) {
-        // One call per block would flood the bridge; the UI shows about one update per second.
         progressLock.lock()
         let now = Date().timeIntervalSince1970
         if now - lastProgressEmit < 0.5 && h < e { progressLock.unlock(); return }
@@ -713,12 +641,12 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
 
     fileprivate func onBalances(_ b: String, _ u: String, _ a: String) {
         guard Self.v2.contains(a) else { return }
-        emit(["type": "balancesChanged", "a1": b, "a2": u, "a3": a])   // atomic units as strings
+        emit(["type": "balancesChanged", "a1": b, "a2": u, "a3": a])
     }
 
     fileprivate func onOutput(_ spent: Bool, _ h: Int64, _ txid: String?) {
         var e: [String: Any] = ["type": spent ? "outputSpent" : "outputReceived"]
-        if h >= 0 { e["height"] = h }   // absent for a pool transaction
+        if h >= 0 { e["height"] = h }
         if let txid { e["txid"] = txid }
         emit(e)
     }

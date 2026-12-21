@@ -1,23 +1,3 @@
-/*
- * Offline smoke test of the engine (no node, no network). Runs in the iOS Simulator in CI and on
- * Linux for comparison. Every check runs even when an earlier one fails, so one run shows the
- * whole picture; the exit code is the number of failed checks.
- *
- *   zios_smoke <dir> [fixture_dir] [log_level]
- *     dir          scratch directory; the wallets it creates stay there for inspection
- *     fixture_dir  a wallet made elsewhere: fixture_dir/fixture{,.keys} with password
- *                  "fixture-pw" and its address in fixture_dir/address.txt
- *     log_level    core log level 0..4 (default 1), written to dir/zios.log
- *
- *   zios_smoke --make-fixture <dir>   creates dir/fixture{,.keys} and dir/address.txt
- *
- * Checks: create a random mainnet wallet (25 words, ZEPHYR address); export its keys and cache
- * to memory and reopen from those buffers; save, close and reopen from the files; restore from
- * the mnemonic; refuse a wrong password; open the fixture; the wallet operations the app uses
- * that work offline (info, balances, subaddresses, history, address validation, a listener, and
- * a sync and a send that must fail cleanly without a node). Prints only address prefixes and
- * word counts, never a mnemonic or key.
- */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -75,9 +55,8 @@ static int make_fixture(const char* dir) {
 }
 
 int main(int argc, char** argv) {
-  setvbuf(stdout, NULL, _IONBF, 0);   /* nothing lost if the process crashes */
+  setvbuf(stdout, NULL, _IONBF, 0);
   if (argc == 3 && strcmp(argv[1], "--make-fixture") == 0) return make_fixture(argv[2]);
-  /* links the built-in Tor (libtor + libevent): every symbol it needs must resolve too */
   if (argc == 3 && strcmp(argv[1], "--tor-link-check") == 0) {
     char* e = NULL;
     int rc = zios_tor_start(argv[2], &e);
@@ -114,7 +93,6 @@ int main(int argc, char** argv) {
   }
   char* err = NULL;
 
-  /* 1. create */
   snprintf(cfg, sizeof cfg,
            "{\"path\":\"%s\",\"password\":\"smoke-pw\",\"networkType\":0,\"language\":\"English\"}", p1);
   zios_wallet* w = zios_wallet_create(cfg, &err);
@@ -130,7 +108,6 @@ int main(int argc, char** argv) {
   check(words(mn) == 25, "mnemonic has 25 words", NULL);
   printf("      after create: %s %ld bytes, keys %ld bytes\n", p1, fsize(p1), fsize(p1k));
 
-  /* 2. in-memory round trip, before the files are touched again */
   uint8_t *kb = NULL, *cb = NULL;
   size_t kl = 0, cl = 0;
   int rc = zios_wallet_get_data(w, "smoke-pw", &kb, &kl, &cb, &cl, &err);
@@ -149,7 +126,6 @@ int main(int argc, char** argv) {
     zios_free_bytes(cb, cl);
   }
 
-  /* 3. save, close, reopen from the files */
   rc = zios_wallet_close(w, 1, &err);
   check(rc == 0, "save and close", err); err = NULL;
   printf("      after save: %s %ld bytes, keys %ld bytes\n", p1, fsize(p1), fsize(p1k));
@@ -162,7 +138,6 @@ int main(int argc, char** argv) {
     zios_wallet_close(w, 0, NULL);
   }
 
-  /* 4. restore from the mnemonic */
   snprintf(cfg, sizeof cfg,
            "{\"path\":\"%s\",\"password\":\"smoke-pw\",\"networkType\":0,\"mnemonic\":\"%s\",\"restoreHeight\":0}",
            p2, mn);
@@ -176,12 +151,10 @@ int main(int argc, char** argv) {
     zios_wallet_close(w, 0, NULL);
   }
 
-  /* 5. wrong password */
   w = zios_wallet_open(p1, "wrong-pw", 0, &err);
   check(w == NULL, "wrong password refused", err); err = NULL;
   if (w) zios_wallet_close(w, 0, NULL);
 
-  /* 6. wallet operations the app uses, offline */
   w = zios_wallet_open(p1, "smoke-pw", 0, &err);
   check(w != NULL, "open for wallet operations", err); err = NULL;
   if (w) {
@@ -198,8 +171,6 @@ int main(int argc, char** argv) {
     check(has(j, "\"index\":3") && has(j, "\"address\":\"ZEPHs"), "subaddress: index 3 after min_count 3", err); err = NULL;
     if (j) printf("      %.40s...\n", j);
     zios_free(j);
-    /* the core reads the pool from the node for the history: offline it must fail cleanly
-       (the Android library, on the same core, behaves the same) or return no transactions */
     j = zios_wallet_tx_history(w, &err);
     check((j && strcmp(j, "{\"txs\":[],\"viewOnly\":false}") == 0) || (!j && err), "history: empty (not view-only) or a clean error offline", NULL);
     if (err) printf("      history error: %s\n", err);
@@ -220,7 +191,6 @@ int main(int argc, char** argv) {
     check(j == NULL && err != NULL, "sync without a node fails cleanly", NULL);
     if (err) printf("      sync error: %s\n", err);
     zios_free(j); zios_free(err); err = NULL;
-    /* two-step send: refusals happen before anything is built, a build needs the node */
     char cfgj[1024];
     snprintf(cfgj, sizeof cfgj, "{\"destinations\":[{\"address\":\"%s\",\"amount\":\"1\"}],\"sourceCurrency\":\"ZPH\",\"destinationCurrency\":\"ZPH\",\"relay\":true}", addr);
     j = zios_wallet_prepare_txs(w, cfgj, 0, &err);
@@ -256,7 +226,6 @@ int main(int argc, char** argv) {
     check(zios_wallet_close(w, 1, &err) == 0, "save and close after operations", err); err = NULL;
   }
 
-  /* 7. a wallet made on another platform */
   if (fixture) {
     char fp[1024], ap[1100], expect[256] = {0};
     snprintf(fp, sizeof fp, "%s/fixture", fixture);

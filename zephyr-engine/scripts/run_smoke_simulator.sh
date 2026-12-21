@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Runs the simulator build's smoke test in an iOS Simulator. The wallets it creates and its log
-# stay in $RUNNER_TEMP/zios-smoke (uploaded by CI). Usage: scripts/run_smoke_simulator.sh
 set -euo pipefail
 . "$(dirname "$0")/env.sh" iphonesimulator
 UDID="$(xcrun simctl list devices available -j | python3 -c '
