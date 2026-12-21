@@ -1,10 +1,7 @@
 #!/usr/bin/env python3
-"""Writes the SideStore / AltStore source (source.json) for an Aeolus .ipa.
+"""Write the SideStore source.json for an .ipa.
 
-Version, build number and privacy strings are read from the .ipa itself, so the source always
-matches the file SideStore downloads (SideStore checks this, and the SHA-256, before installing).
-
-    make_source.py <ipa> <download-url> <out.json> [--notes TEXT]
+Usage: make_source.py <ipa> <download-url> <out.json> [--notes TEXT]
 """
 import argparse
 import datetime

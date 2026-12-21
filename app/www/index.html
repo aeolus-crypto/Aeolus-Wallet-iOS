@@ -1971,17 +1971,6 @@ function enterApp(){
   setTimeout(_kickSync, 1200);
 }
 
-function _eachLimited(items, limit, fn){
-  var i = 0;
-  function next(){
-    if(i >= items.length) return Promise.resolve();
-    var it = items[i++];
-    return Promise.resolve().then(function(){ return fn(it); }).catch(function(){}).then(next);
-  }
-  var runners = [];
-  for(var k = 0; k < Math.min(limit, items.length); k++) runners.push(next());
-  return Promise.all(runners);
-}
 var _fixTsRan = false;
 async function fixTxTimestamps(){
   if(_fixTsRan || !W.transactions.length) return;
@@ -2788,7 +2777,6 @@ function updNodePage(){
     if(card)card.style.borderColor=i===selectedNodeIdx?'var(--accent)':'var(--border)';
   });
 }
-function selectNode(idx){selectedNodeIdx=idx;W.nodeUrl=getAllNodes()[idx].url;save();updNodePage();}
 
 function fixNodeUrl(url) {
   if (!url) return 'https://node.lateo.dev:443';
@@ -4492,12 +4480,6 @@ async function fillTxids(){
   }catch(e){ console.warn('[TXID] lookup failed:', e && e.message); return 0; }
 }
 
-function fmtBlocks(n){
-  if(n>1000000)return (n/1000000).toFixed(1)+'M blocks';
-  if(n>1000)return (n/1000).toFixed(0)+'K blocks';
-  return n+' blocks';
-}
-
 async function fetchTxsFromDaemon(){
   if(!W.wallet) return;
   _nTxMeta = null;
@@ -5500,24 +5482,6 @@ async function cpApply(oldPin, newPin){
 
 function seedPinDel(){if(_seedRevealBuf.length>0){_seedRevealBuf=_seedRevealBuf.slice(0,-1);updDots('seed-pin-dots','seed-pd',_seedRevealBuf);}}
 function copyAddr(){if(!(W.wallet&&W.wallet.address))return;_copyText(curRecvAddr());toast('Address copied!');}
-function shareAddr(){
-  if(!W.wallet || !W.wallet.address) return;
-  var addr = curRecvAddr();
-  var text = addr + '\n\nSent via Aeolus Wallet — private Zephyr payments on Android.';
-  if(navigator.share){
-    navigator.share({
-      title: 'My Zephyr Address',
-      text: text,
-      url: 'https://zephyrprotocol.com'
-    }).catch(function(){});
-  } else {
-    try{
-      if(navigator.clipboard) navigator.clipboard.writeText(text);
-      else{ var ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove(); }
-      toast('Address copied — paste into any app to share', 3000);
-    }catch(e){}
-  }
-}
 function showRescanOptions(){
   const panel = document.getElementById('rescan-panel');
   if(!panel) return;
@@ -5772,7 +5736,6 @@ function fitTabletScale(){
 window.addEventListener('resize', fitTabletScale);
 window.addEventListener('orientationchange', function(){ setTimeout(fitTabletScale, 250); });
 
-let _appVisible = true;
 let _lockTimer = null;
 
 function lockWallet(){
