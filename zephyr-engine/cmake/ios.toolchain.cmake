@@ -1,8 +1,3 @@
-# CMake toolchain for zephyr and the engine on iOS (arm64), against the dependency prefix built by
-# deps/build_deps.sh. Environment (also seen by try_compile, which re-reads this file):
-#   ZIOS_PREFIX    the dependency prefix of deps/build_deps.sh
-#   ZIOS_PLATFORM  iphoneos (devices) or iphonesimulator
-#   ZIOS_MIN_IOS   deployment target, e.g. 15.0
 set(_zios_prefix "$ENV{ZIOS_PREFIX}")
 set(_zios_platform "$ENV{ZIOS_PLATFORM}")
 set(_zios_min "$ENV{ZIOS_MIN_IOS}")
@@ -24,7 +19,6 @@ set(CMAKE_OSX_DEPLOYMENT_TARGET ${_zios_min})
 set(CMAKE_MACOSX_BUNDLE OFF)
 set(CMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED NO)
 
-# what zephyr's own depends toolchain sets for a cross build
 set(STATIC ON)
 set(UNBOUND_STATIC ON)
 set(ARCH "default")
@@ -47,8 +41,6 @@ set(UNBOUND_LIBRARIES ${_zios_prefix}/lib/libunbound.a)
 set(ZMQ_INCLUDE_PATH ${_zios_prefix}/include)
 set(ZMQ_LIB ${_zios_prefix}/lib/libzmq.a)
 
-# Boost: zephyr uses FindBoost (CMP0167 OLD); static archives (--layout=system) against the
-# shared C++ runtime
 set(Boost_NO_BOOST_CMAKE ON)
 set(Boost_IGNORE_SYSTEM_PATH ON)
 set(Boost_NO_SYSTEM_PATHS ON)

@@ -22,7 +22,6 @@
 using namespace monero;
 
 namespace {
-
 uint8_t* dup_bytes(const std::string& s) {
   uint8_t* p = static_cast<uint8_t*>(std::malloc(s.size() ? s.size() : 1));
   if (!p) throw std::bad_alloc();
@@ -34,15 +33,13 @@ void wipe(std::string& s) {
   volatile char* v = &s[0];
   for (size_t i = 0; i < s.size(); i++) v[i] = 0;
 }
-
-}  // namespace
+}
 
 using zios::dup;
 using zios::guarded;
 using zios::set_err;
 
 extern "C" {
-
 const char* zios_version(void) {
   return "zephyr-ios 0.1.0 (" ZIOS_SOURCES ")";
 }
@@ -170,11 +167,9 @@ int zios_wallet_close(zios_wallet* w, int save, char** err) {
 }
 
 #if defined(__APPLE__) && defined(__aarch64__)
-// RandomX's ARM64 JIT calls __clear_cache, which Apple's toolchains do not provide on iOS.
-// The wallet never runs RandomX; this keeps the link complete.
+// RandomX references __clear_cache, which iOS does not provide. The wallet never calls it.
 void __clear_cache(void* start, void* end) {
   sys_icache_invalidate(start, static_cast<char*>(end) - static_cast<char*>(start));
 }
 #endif
-
-}  // extern "C"
+}

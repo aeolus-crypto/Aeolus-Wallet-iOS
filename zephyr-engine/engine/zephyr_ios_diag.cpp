@@ -1,7 +1,3 @@
-// Diagnostic of the keys-file round trip, step by step, with a throwaway account (never a user
-// wallet): kv-serialization of the account, chacha20, account-key encryption, and the
-// secret -> public check wallet2 runs when it loads a keys file (wallet2.cpp, "files doesn't
-// correspond"). Prints only equal/not equal, sizes and the serialized blob's first bytes.
 #include <cstring>
 #include <sstream>
 #include <string>
@@ -14,7 +10,6 @@
 #include "storages/portable_storage_template_helper.h"
 
 namespace {
-
 bool same_keys(const cryptonote::account_keys& a, const cryptonote::account_keys& b) {
   return std::memcmp(&a.m_spend_secret_key, &b.m_spend_secret_key, sizeof(crypto::secret_key)) == 0 &&
          std::memcmp(&a.m_view_secret_key, &b.m_view_secret_key, sizeof(crypto::secret_key)) == 0 &&
@@ -35,8 +30,7 @@ std::string hex(const void* d, size_t n) {
   for (size_t i = 0; i < n; i++) { s += x[p[i] >> 4]; s += x[p[i] & 15]; }
   return s;
 }
-
-}  // namespace
+}
 
 extern "C" char* zios_diag_keys(void) {
   std::ostringstream o;
@@ -49,7 +43,6 @@ extern "C" char* zios_diag_keys(void) {
     const cryptonote::account_keys& k0 = acc.get_keys();
     o << ",\"generated_verifies\":" << (verifies(k0) ? "true" : "false");
 
-    // 1. kv serialization round trip, no encryption
     {
       epee::byte_slice blob;
       bool st = epee::serialization::store_t_to_binary(acc, blob);
@@ -66,7 +59,6 @@ extern "C" char* zios_diag_keys(void) {
     crypto::chacha_key key;
     crypto::generate_chacha_key("diag-password", 13, key, 1);
 
-    // 2. chacha20 round trip and stability
     {
       std::string pt(97, 'a'), c1(97, 0), c2(97, 0), back(97, 0);
       crypto::chacha_iv iv;
@@ -77,7 +69,6 @@ extern "C" char* zios_diag_keys(void) {
       o << ",\"chacha20\":{\"stable\":" << (c1 == c2 ? "true" : "false") << ",\"round_trip\":" << (back == pt ? "true" : "false") << "}";
     }
 
-    // 3. account-key encryption round trip in memory
     {
       cryptonote::account_base a3 = acc;
       a3.encrypt_keys(key);
@@ -87,7 +78,6 @@ extern "C" char* zios_diag_keys(void) {
         << ",\"same_after_decrypt\":" << (same_keys(k0, a3.get_keys()) ? "true" : "false") << "}";
     }
 
-    // 4. what wallet2 does: encrypt, serialize, load, decrypt, verify
     {
       cryptonote::account_base a4 = acc;
       a4.encrypt_keys(key);
@@ -104,8 +94,6 @@ extern "C" char* zios_diag_keys(void) {
         << ",\"same_after_decrypt\":" << (ld && same_keys(k0, a5.get_keys()) ? "true" : "false")
         << ",\"verifies\":" << (ld && verifies(a5.get_keys()) ? "true" : "false") << "}";
     }
-    // 5. a fixed, public test account (recovery key 0x01, timestamp 1): the serialized bytes and
-    //    every field after loading, to compare byte for byte with another platform
     {
       crypto::secret_key rk;
       std::memset(&rk, 0, sizeof rk);

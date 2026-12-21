@@ -1,5 +1,3 @@
-// Wallet operations of the C interface (see zephyr_ios.h). Results are shaped like the Android
-// plugin's (com.aeolus.wallet.ZephyrWalletPlugin), so the web page sees the same JSON on both.
 #include <cerrno>
 #include <cinttypes>
 #include <cstdio>
@@ -18,7 +16,6 @@ using namespace monero;
 using zios::guarded;
 
 namespace {
-
 const char* const V2_ASSETS[] = {"ZPH", "ZSD", "ZRS", "ZYS"};
 
 using Writer = rapidjson::Writer<rapidjson::StringBuffer>;
@@ -39,12 +36,9 @@ monero_wallet_full* need(zios_wallet* w) {
   return w->w;
 }
 
-// A double as a plain decimal string (no exponent), like Java's BigDecimal.toPlainString of the
-// shortest round-trip representation.
 std::string plain_decimal(double d) {
   char buf[64];
   std::snprintf(buf, sizeof buf, "%.17g", d);
-  // shortest representation that reads back as the same double
   for (int prec = 1; prec <= 17; prec++) {
     char t[64];
     std::snprintf(t, sizeof t, "%.*g", prec, d);
@@ -67,7 +61,6 @@ std::string plain_decimal(double d) {
   return neg ? "-" + out : out;
 }
 
-// An atomic amount from the page: a decimal string or a non-negative integer, within uint64.
 uint64_t parse_amount(const rapidjson::Value& v) {
   if (v.IsUint64()) return v.GetUint64();
   if (v.IsString()) {
@@ -87,11 +80,9 @@ const rapidjson::Value& member(const rapidjson::Value& o, const char* k) {
   if (it == o.MemberEnd()) throw std::runtime_error(std::string("Missing ") + k);
   return it->value;
 }
-
-}  // namespace
+}
 
 extern "C" {
-
 int zios_wallet_set_listener(zios_wallet* w, const zios_listener* l, char** err) {
   return guarded(err, -1, [&]() -> int {
     monero_wallet_full* x = need(w);
@@ -298,7 +289,6 @@ char* zios_wallet_prepare_txs(zios_wallet* w, const char* page_json, int sweep, 
       if (ds.Size() != 1) throw std::runtime_error("MAX sends to one address");
     }
 
-    // Rebuild the config from the fields the Android plugin accepts, and nothing else; never relay.
     rapidjson::StringBuffer cb;
     Writer c(cb);
     c.StartObject();
@@ -344,7 +334,7 @@ char* zios_wallet_prepare_txs(zios_wallet* w, const char* page_json, int sweep, 
     std::vector<std::shared_ptr<monero_tx_wallet>> txs = sweep ? x->sweep_unlocked(*cfg) : x->create_txs(*cfg);
     if (txs.empty()) throw std::runtime_error("The wallet built no transaction");
 
-    // Check what was built before anyone is asked to approve it (as the Android plugin does).
+    // Verify what was built before anyone approves it.
     uint64_t fee = 0, amount = 0, minted = 0;
     for (const auto& tx : txs) {
       if (!tx || !tx->m_metadata || tx->m_metadata->empty()) throw std::runtime_error("Built transaction has no relay data");
@@ -389,7 +379,7 @@ char* zios_wallet_relay_prepared(zios_wallet* w, char** err) {
     monero_wallet_full* x = need(w);
     if (w->prepared.empty()) throw std::runtime_error("This send is no longer ready \xE2\x80\x94 review it again");
     std::vector<std::shared_ptr<monero_tx_wallet>> txs;
-    txs.swap(w->prepared);   // one broadcast per prepare, whatever happens next
+    txs.swap(w->prepared);
     std::vector<std::string> metadatas;
     for (const auto& tx : txs) metadatas.push_back(*tx->m_metadata);
     std::vector<std::string> hashes = x->relay_txs(metadatas);
@@ -442,5 +432,4 @@ int zios_validate_address(const char* address, int network_type, char** reason) 
   }
   return 0;
 }
-
-}  // extern "C"
+}

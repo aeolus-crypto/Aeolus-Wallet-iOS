@@ -1,6 +1,3 @@
-// Known-answer self-test of the core's slow hash (CryptoNight), which the wallet uses to turn its
-// password into the keys-file and cache keys. A build whose slow hash gives wrong or unstable
-// answers cannot reopen its own wallets, so the app runs this before it opens one.
 #include <cstdio>
 #include <string>
 #include <thread>
@@ -11,7 +8,6 @@
 extern "C" void cn_slow_hash(const void* data, size_t length, char* hash, int variant, int prehashed, uint64_t height);
 
 namespace {
-
 struct kat {
   int variant;
   uint64_t height;
@@ -19,7 +15,6 @@ struct kat {
   const char* input_hex;
 };
 
-// tests/hash/tests-slow{,-1,-2,-4}.txt of Monero/Zephyr (first two vectors of each)
 const kat KATS[] = {
   {0, 0, "2f8e3df40bd11f9ac90c743ca8e32bb391da4fb98612aa3b6cdc639ee00b31f5", "6465206f6d6e69627573206475626974616e64756d"},
   {0, 0, "722fa8ccd594d40e4a41f3822734304c8d5eff7e1b528408e2229da38ba553c4", "6162756e64616e732063617574656c61206e6f6e206e6f636574"},
@@ -56,15 +51,13 @@ std::string run(const kat& k) {
   cn_slow_hash(in.data(), in.size(), h, k.variant, 0, k.height);
   return hex(h, 32);
 }
-
-}  // namespace
+}
 
 extern "C" char* zios_selftest(int verbose) {
   try {
     std::string out = "{\"tests\":[";
     int failed = 0;
     for (int pass = 0; pass < 3; pass++) {
-      // pass 0: this thread; 1: the same thread again (state left from pass 0); 2: a fresh thread
       for (size_t i = 0; i < sizeof(KATS) / sizeof(KATS[0]); i++) {
         std::string got;
         if (pass == 2) {

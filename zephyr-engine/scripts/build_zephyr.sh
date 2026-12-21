@@ -1,12 +1,10 @@
 #!/usr/bin/env bash
-# Builds zephyr's wallet libraries for iOS against deps/build_deps.sh's prefix (the targets the
-# Android build builds: wallet and cryptonote_protocol, Trezor off). Usage: scripts/build_zephyr.sh <iphoneos|iphonesimulator>
 set -euo pipefail
 . "$(dirname "$0")/env.sh" "${1:-iphoneos}"
 mkdir -p "$ZB"
 rm -f "$ZB/CMakeCache.txt"
-# NO_AES: the portable slow hash (see README); FORCE_USE_HEAP: its 2 MB scratchpad comes from
-# the heap, not the stack (iOS threads have 512 KB stacks; zephyr sets it for iOS only in GUI builds)
+# NO_AES: the ARMv8 path gives unstable hashes with Apple clang.
+# FORCE_USE_HEAP: iOS threads have 512 KB stacks.
 cmake -S "$Z" -B "$ZB" -G "Unix Makefiles" \
   -DCMAKE_TOOLCHAIN_FILE="$ROOT/cmake/ios.toolchain.cmake" \
   -DCMAKE_BUILD_TYPE=Release \
@@ -15,8 +13,6 @@ cmake -S "$Z" -B "$ZB" -G "Unix Makefiles" \
   -DNO_AES=ON -DCMAKE_C_FLAGS="-DFORCE_USE_HEAP=1"
 make -C "$ZB" -j"$NPROC" wallet cryptonote_protocol
 
-# every static library zephyr-cpp imports must exist (as in myzephyr-java's build scripts:
-# libwallet-crypto.a is optional, libblocks.a is never built)
 MISSING=0
 for LIB in $(grep -o '\${MONERO_PROJECT_BUILD}/[^)[:space:]]*\.a' "$ZCPP/CMakeLists.txt" \
              | grep -v -e '/libwallet-crypto\.a$' -e '/libblocks\.a$' | sort -u); do

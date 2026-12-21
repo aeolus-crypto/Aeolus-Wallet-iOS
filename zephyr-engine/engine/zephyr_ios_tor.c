@@ -1,11 +1,3 @@
-/* Built-in Tor for .onion nodes (the iOS counterpart of the Android app's TorService).
- *
- * tor runs inside the app on its own thread (tor_run_main), linked from the same static archive
- * as the wallet engine and against the same OpenSSL, so there is one OpenSSL in the app.
- * The app talks to it over an "owning controller" socket pair that tor creates
- * (tor_main_configuration_setup_control_socket): already authenticated, never a TCP port, and tor
- * exits if the app closes it. The SOCKS port is 127.0.0.1:auto; GETINFO net/listeners/socks
- * tells which port tor picked. */
 #include "zephyr_ios.h"
 
 #include <errno.h>
@@ -18,8 +10,6 @@
 #include <sys/time.h>
 #include <unistd.h>
 
-/* tor's embedding API (src/feature/api/tor_api.h, stable since tor 0.3.5). On POSIX a
- * tor_control_socket_t is an int. */
 typedef struct tor_main_configuration_t tor_main_configuration_t;
 tor_main_configuration_t *tor_main_configuration_new(void);
 int tor_main_configuration_set_command_line(tor_main_configuration_t *cfg, int argc, char *argv[]);
@@ -27,11 +17,11 @@ int tor_main_configuration_setup_control_socket(tor_main_configuration_t *cfg);
 void tor_main_configuration_free(tor_main_configuration_t *cfg);
 int tor_run_main(const tor_main_configuration_t *cfg);
 
-static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;   /* state + control socket I/O */
-static int g_state = 0;          /* 0 never started, 1 running, 2 exited */
+static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
+static int g_state = 0;
 static int g_ctrl = -1;
-static int g_socks = 0;          /* cached SOCKS port */
-static int g_exit = 0;           /* tor_run_main's result once it has returned */
+static int g_socks = 0;
+static int g_exit = 0;
 static tor_main_configuration_t *g_cfg = NULL;
 static char *g_argv[32];
 static int g_argc = 0;
@@ -61,7 +51,7 @@ int zios_tor_start(const char *data_dir, char **err) {
   pthread_mutex_lock(&g_lock);
   if (g_state == 1) { pthread_mutex_unlock(&g_lock); return 0; }
   if (g_state == 2) {
-    /* tor_run_main can run once per process; the app has to be restarted */
+    // tor_run_main can run only once per process.
     pthread_mutex_unlock(&g_lock);
     set_err(err, "Tor stopped; restart Aeolus");
     return -1;
@@ -75,8 +65,7 @@ int zios_tor_start(const char *data_dir, char **err) {
   add_arg("--SocksPort"); add_arg("127.0.0.1:auto");
   add_arg("--ClientOnly"); add_arg("1");
   add_arg("--AvoidDiskWrites"); add_arg("1");
-  add_arg("--__DisableSignalHandlers"); add_arg("1");   /* the app owns the process's signals */
-  /* notices go to <data_dir>/tor.log (new each launch): Email Debug Log shows its last lines */
+  add_arg("--__DisableSignalHandlers"); add_arg("1");
   {
     char logf[1200];
     snprintf(logf, sizeof logf, "%s/tor.log", data_dir);
@@ -103,7 +92,7 @@ int zios_tor_start(const char *data_dir, char **err) {
 
   pthread_attr_t at;
   pthread_attr_init(&at);
-  pthread_attr_setstacksize(&at, 4u << 20);   /* tor wants more than the 512 KB default */
+  pthread_attr_setstacksize(&at, 4u << 20);
   pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED);
   pthread_t th;
   int rc = pthread_create(&th, &at, tor_thread, NULL);
@@ -119,10 +108,8 @@ int zios_tor_start(const char *data_dir, char **err) {
   return 0;
 }
 
-/* g_lock held. Sends one GETINFO and copies the reply's value lines into out. 0 on "250 OK". */
 static int getinfo(const char *key, char *out, size_t cap) {
   if (g_ctrl < 0) return -1;
-  /* drop what a timed-out earlier reply left behind, so replies never get out of step */
   char junk[512];
   while (recv(g_ctrl, junk, sizeof junk, MSG_DONTWAIT) > 0) {}
   char cmd[128];
@@ -137,7 +124,6 @@ static int getinfo(const char *key, char *out, size_t cap) {
     if (r <= 0) return -1;
     len += (size_t)r;
     out[len] = 0;
-    /* the reply ends with a line "250 OK" (success) or "5xx ..." (error) */
     if (strstr(out, "\r\n250 OK\r\n") || strncmp(out, "250 OK\r\n", 8) == 0) return 0;
     char *last = out;
     for (char *p = strstr(out, "\r\n"); p && p[2]; p = strstr(p + 2, "\r\n")) last = p + 2;
@@ -171,7 +157,6 @@ int zios_tor_socks_port(void) {
     } else {
       char buf[512];
       if (getinfo("net/listeners/socks", buf, sizeof buf) == 0) {
-        /* 250-net/listeners/socks="127.0.0.1:PORT" */
         char *p = strstr(buf, "127.0.0.1:");
         if (p) port = atoi(p + 10);
         if (port > 0 && port < 65536) g_socks = port; else port = 0;

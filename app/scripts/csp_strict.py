@@ -33,10 +33,8 @@ TAG = re.compile(r"<[a-zA-Z][^>]*>")
 HANDLER = re.compile(r"\son([a-z]+)\s*=\s*\"([^\"]*)\"")
 CSP = re.compile(r'(<meta[^>]+Content-Security-Policy"\s+content=")([^"]+)(")')
 
-
 def fail(msg):
     sys.exit("csp_strict: " + msg)
-
 
 def main():
     if len(sys.argv) != 2:
@@ -49,7 +47,6 @@ def main():
         fail("expected exactly one inline <script>, found %d" % len(scripts))
     app_js = scripts[0].group(1)
 
-    # Run-time handlers in the script: only the known shapes.
     found = re.findall(r"on(" + "|".join(EVENTS) + r")\s*=\s*\\?[\"']([A-Za-z_$][\w$]*)", app_js)
     unknown = sorted({f"on{e}={fn}" for e, fn in found if e != "click" or fn not in DYNAMIC})
     if unknown:
@@ -148,7 +145,6 @@ def main():
     open(www + "/aeolus-handlers.js", "w", encoding="utf-8").write("\n".join(js))
     print("csp_strict: %d handlers compiled, %d run-time shapes allowed, CSP: %s"
           % (len(handlers), len(DYNAMIC), re.search(r"script-src[^;]*", new_csp).group(0)))
-
 
 if __name__ == "__main__":
     main()

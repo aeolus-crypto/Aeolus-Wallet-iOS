@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Builds the engine's dependencies for iOS into work/deps/<platform>/prefix, outside the zephyr
-# tree (so this recipe never touches files that the zephyr-backports patches change).
-# Usage: deps/build_deps.sh <iphoneos|iphonesimulator>
-# Options mirror zephyr's contrib/depends recipes where they apply (static, no shared libraries,
-# OpenSSL without dso/engines/tests, unbound as library only, zeromq without curve).
 set -euo pipefail
 . "$(dirname "$0")/../scripts/env.sh" "${1:-iphoneos}"
 . "$ROOT/deps/versions.env"
@@ -30,8 +25,6 @@ CXX="$(xcrun -f clang++) -target $TRIPLE -isysroot $SDK -stdlib=libc++"
 AR="$(xcrun -f ar)"
 RANLIB="$(xcrun -f ranlib)"
 LIBTOOL="$(xcrun -f libtool)"
-# autoconf: an explicit, different --build makes configure cross-compile (no test programs run)
-# config.sub of older packages (libsodium 1.0.18) knows aarch64, not arm64
 BUILD_TRIPLE="aarch64-apple-darwin$(uname -r)"
 HOST_TRIPLE=aarch64-apple-darwin
 echo "SDK $SDK, target $TRIPLE"
@@ -70,7 +63,6 @@ autotools() {  # <dir> <configure args...>
       CFLAGS="-O2" CXXFLAGS="-O2" CPPFLAGS="-I$ZIOS_PREFIX/include" LDFLAGS="-L$ZIOS_PREFIX/lib" "$@")
 }
 
-# --- OpenSSL (before unbound)
 fetch "$OPENSSL_FILE" "$OPENSSL_SHA256" "$OPENSSL_URLS"
 D="$(unpack "$OPENSSL_FILE")"
 (cd "$D" &&
@@ -83,19 +75,16 @@ D="$(unpack "$OPENSSL_FILE")"
   make -j"$NPROC" build_libs ENGINESDIR=/usr/lib/engines-3 MODULESDIR=/usr/lib/ossl-modules &&
   make install_sw)
 
-# --- libsodium
 fetch "$SODIUM_FILE" "$SODIUM_SHA256" "$SODIUM_URLS"
 D="$(unpack "$SODIUM_FILE")"
 autotools "$D"
 make -C "$D" -j"$NPROC" && make -C "$D" install
 
-# --- expat (before unbound)
 fetch "$EXPAT_FILE" "$EXPAT_SHA256" "$EXPAT_URLS"
 D="$(unpack "$EXPAT_FILE")"
 autotools "$D" --without-docbook --without-tests --without-examples --without-xmlwf --with-pic
 make -C "$D" -j"$NPROC" && make -C "$D" install
 
-# --- unbound (library only)
 fetch "$UNBOUND_FILE" "$UNBOUND_SHA256" "$UNBOUND_URLS"
 D="$(unpack "$UNBOUND_FILE")"
 autotools "$D" --without-pyunbound --with-libexpat="$ZIOS_PREFIX" --with-ssl="$ZIOS_PREFIX" \
@@ -103,24 +92,19 @@ autotools "$D" --without-pyunbound --with-libexpat="$ZIOS_PREFIX" --with-ssl="$Z
   --sysconfdir=/etc ac_cv_func_getentropy=no
 make -C "$D" -j"$NPROC" && make -C "$D" install
 
-# --- zeromq (zephyr's CMake requires it; the wallet does not use it)
 fetch "$ZEROMQ_FILE" "$ZEROMQ_SHA256" "$ZEROMQ_URLS"
 D="$(unpack "$ZEROMQ_FILE")"
 autotools "$D" --without-documentation --without-libsodium --disable-curve CXXFLAGS="-O2 -std=c++11"
 make -C "$D" -j"$NPROC" src/libzmq.la
 make -C "$D" install-libLTLIBRARIES install-includeHEADERS install-pkgconfigDATA
 
-# --- libevent (tor only; unbound uses its own mini event loop)
 fetch "$LIBEVENT_FILE" "$LIBEVENT_SHA256" "$LIBEVENT_URLS"
 D="$(unpack "$LIBEVENT_FILE")"
 autotools "$D" --disable-openssl --disable-libevent-regress --disable-samples --disable-debug-mode \
   --disable-doxygen-html --with-pic ac_cv_func_clock_gettime=no ac_cv_func_pipe2=no
 make -C "$D" -j"$NPROC" && make -C "$D" install
 
-# --- tor (client only, as a library: libtor.a; the app starts it with tor_run_main)
-# Options as iCepa's Tor.framework builds it for iOS (no relay/dirauth modules, no lzma/zstd,
-# no linker hardening), against this prefix's OpenSSL and libevent. tor's memwipe(mem, byte, len)
-# would clash with epee's memwipe(mem, len) in the same app: tor's is renamed tor_memwipe.
+# tor's memwipe clashes with epee's, so it is renamed tor_memwipe.
 fetch "$TOR_FILE" "$TOR_SHA256" "$TOR_URLS"
 D="$(unpack "$TOR_FILE")"
 autotools "$D" --enable-pic --disable-module-relay --disable-module-dirauth --disable-tool-name-check \
@@ -135,7 +119,6 @@ rm -f "$D/src/lib/cc/orconfig.h" && cp "$D/orconfig.h" "$D/src/lib/cc/"
 make -C "$D" -j"$NPROC" libtor.a
 cp "$D/libtor.a" "$ZIOS_PREFIX/lib/libtor.a"
 
-# --- Boost (the libraries zephyr's CMake asks for)
 fetch "$BOOST_FILE" "$BOOST_SHA256" "$BOOST_URLS"
 D="$(unpack "$BOOST_FILE")"
 (cd "$D" &&

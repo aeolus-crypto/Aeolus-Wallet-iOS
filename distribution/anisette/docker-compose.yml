@@ -1,8 +1,3 @@
-# Public anisette-v3 server for SideStore users, behind Caddy (automatic HTTPS).
-#   1. Point a domain (e.g. ani.example.com) at this machine; open ports 80 and 443.
-#   2. cp .env.example .env  and set ANISETTE_DOMAIN.
-#   3. docker compose up -d
-# SideStore users then set Settings -> Anisette server to https://<your domain>
 services:
   anisette:
     image: dadoum/anisette-v3-server:latest

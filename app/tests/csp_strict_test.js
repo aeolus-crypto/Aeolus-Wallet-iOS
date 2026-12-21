@@ -1,11 +1,8 @@
-// Run: JSDOM_DIR=<path to jsdom> node csp_strict_test.js <www/index.html> <strict index.html> <aeolus-handlers.js> <aeolus-app.js>
-// Behaviour test for csp_strict.py output: every compiled handler makes the same calls as the
-// original inline code, and the run-time dispatcher allows only the five page shapes.
 const fs = require('fs');
 const { JSDOM } = require(process.env.JSDOM_DIR || 'jsdom');
 
-const orig = fs.readFileSync(process.argv[2], 'utf8');      // pristine index.html
-const strict = fs.readFileSync(process.argv[3], 'utf8');    // transformed index.html
+const orig = fs.readFileSync(process.argv[2], 'utf8');
+const strict = fs.readFileSync(process.argv[3], 'utf8');
 const handlersJs = fs.readFileSync(process.argv[4], 'utf8');
 const appJs = fs.readFileSync(process.argv[5], 'utf8');
 
@@ -13,11 +10,9 @@ const strip = (h) => h.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '');
 let fails = 0, checks = 0;
 const ok = (c, m) => { checks++; if (!c) { fails++; console.log('FAIL', m); } };
 
-// app.js is exactly the page's inline script
 const inline = orig.match(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/)[1];
 ok(inline === appJs, 'aeolus-app.js equals the inline script');
 
-// every global function the handlers call, as a logging stub
 function stubWindow(win, log) {
   const names = new Set();
   const codes = [...orig.matchAll(/\son[a-z]+\s*=\s*"([^"]*)"/g)].map(m => m[1]);
@@ -31,7 +26,6 @@ function stubWindow(win, log) {
   win.histSub = function (v) { log.push('histSub(' + JSON.stringify(v) + ')'); };
 }
 
-// A) static handlers: compiled vs original inline code, element by element (same order of elements)
 const A = new JSDOM(strip(orig), { runScripts: 'outside-only' });
 const B = new JSDOM(strip(strict), { runScripts: 'outside-only' });
 const logA = [], logB = [];
@@ -52,7 +46,6 @@ for (let i = 0; i < elsA.length; i++) {
   }
 }
 
-// B) run-time markup: the five shapes work; anything else is ignored
 const C = new JSDOM('<div id="box"></div>', { runScripts: 'outside-only' });
 const logC = [];
 stubWindow(C.window, logC);

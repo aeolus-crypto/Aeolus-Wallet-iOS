@@ -1,10 +1,6 @@
 import Foundation
 import Capacitor
 
-/// SecureStorage: a place for the web app's secrets that is NOT WebView localStorage (the iOS
-/// counterpart of the Android plugin, which uses EncryptedSharedPreferences). Values are Keychain
-/// items of this device only, readable while it is unlocked. Same rules as Android: keys
-/// [A-Za-z0-9_]{1,64}, values up to 64 KiB, absent key -> no "value". Never logs values.
 @objc(SecureStoragePlugin)
 public class SecureStoragePlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "SecureStoragePlugin"
@@ -14,8 +10,6 @@ public class SecureStoragePlugin: CAPPlugin, CAPBridgedPlugin {
 
     static let keychain = Keychain(service: "com.aeolus.wallet.web")
     private static let maxValueLen = 64 * 1024
-    /// Kept encrypted under a Secure Enclave key (PepperWrap): the page's PIN pepper, which guards
-    /// the encrypted seed.
     private static let wrapped: Set<String> = ["zw_kdf_pepper"]
 
     override public func load() { InstallGuard.run() }
@@ -34,11 +28,11 @@ public class SecureStoragePlugin: CAPPlugin, CAPBridgedPlugin {
         guard let stored = Self.keychain.getString(k) else { call.resolve(); return }
         guard Self.wrapped.contains(k) else { call.resolve(["value": stored]); return }
         guard let v = PepperWrap.unwrap(stored, .web) else {
-            call.reject("Secure storage read failed")   // never "absent": the page must not make a new pepper
+            call.reject("Secure storage read failed")
             return
         }
         if !PepperWrap.isWrapped(stored), let w = PepperWrap.wrap(v, .web) {
-            Self.keychain.set(k, string: w)   // pepper from an older build: wrap it now
+            Self.keychain.set(k, string: w)
         }
         call.resolve(["value": v])
     }
@@ -58,7 +52,6 @@ public class SecureStoragePlugin: CAPPlugin, CAPBridgedPlugin {
         Self.keychain.remove(k) ? call.resolve() : call.reject("Secure storage remove failed")
     }
 
-    /// Wipes only the web app's secrets (used by the wallet wipe).
     @objc func clear(_ call: CAPPluginCall) {
         let ok = Self.keychain.clear()
         PepperWrap.reset(.web)
