@@ -10,6 +10,9 @@ on:
         description: 'Apply the zephyr-backports security layer (on for every push build)'
         type: boolean
         default: true
+      engine_run:
+        description: 'Reuse ZephyrIOS.xcframework (Tor) from this earlier run instead of building it'
+        default: ''
 
 permissions:
   contents: read
@@ -46,6 +49,7 @@ jobs:
 
   build:
     name: ${{ matrix.platform }}
+    if: ${{ !inputs.engine_run }}
     runs-on: macos-15
     timeout-minutes: 240
     strategy:
@@ -154,9 +158,11 @@ jobs:
   app:
     name: app (${{ matrix.sdk }})
     needs: xcframework
+    if: ${{ !cancelled() && (needs.xcframework.result == 'success' || inputs.engine_run) }}
     runs-on: macos-15
     timeout-minutes: 60
     permissions:
+      actions: read
       contents: write   # the simulator job pushes its screenshot to the ci-screens branch
     strategy:
       fail-fast: false
@@ -171,6 +177,8 @@ jobs:
         with:
           name: ZephyrIOS.xcframework
           path: ${{ runner.temp }}/engine
+          run-id: ${{ inputs.engine_run || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Engine frameworks into the native plugin
         run: |
           mkdir -p plugins/aeolus-native/ios/Frameworks
