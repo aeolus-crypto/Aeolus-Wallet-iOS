@@ -199,7 +199,7 @@ jobs:
           swiftc -o "$RUNNER_TEMP/pftest" ios/Sources/AeolusNative/PaymentFilter.swift tests/main.swift
           "$RUNNER_TEMP/pftest"
       - name: Wallet engine test in the Simulator
-        if: matrix.sdk == 'iphonesimulator'
+        if: matrix.sdk == 'iphoneos'
         working-directory: app/plugins/aeolus-native
         run: |
           M="$RUNNER_TEMP/cz" && mkdir -p "$M" && cp ios/Sources/CZephyrWallet/include/zephyr_wallet_ffi.h "$M/"
