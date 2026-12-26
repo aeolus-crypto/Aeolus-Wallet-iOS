@@ -26,7 +26,8 @@ public class AeolusShellPlugin: CAPPlugin, CAPBridgedPlugin {
         guard let web = bridge?.webView else { return }
         let ucc = web.configuration.userContentController
         ucc.add(WeakHandler(self), name: Self.handlerName)
-        let script = WKUserScript(source: Self.pageScript(bioAvailable: Biometric.available, bioEnabled: Biometric.enabled),
+        let script = WKUserScript(source: Self.pageScript(bioAvailable: Biometric.available, bioEnabled: Biometric.enabled,
+                                                            stored: WalletStore().hasWallet),
                                   injectionTime: .atDocumentStart, forMainFrameOnly: true)
         ucc.addUserScript(script)
         let layout = WKUserScript(source: Self.safeAreaScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
@@ -51,11 +52,11 @@ public class AeolusShellPlugin: CAPPlugin, CAPBridgedPlugin {
         captureChanged()
     }
 
-    private static func pageScript(bioAvailable: Bool, bioEnabled: Bool) -> String {
+    private static func pageScript(bioAvailable: Bool, bioEnabled: Bool, stored: Bool) -> String {
         """
         (function(){
           if (window.Android && window.Android.__aeolus) return;
-          var st = { a: \(bioAvailable), e: \(bioEnabled) };
+          var st = { a: \(bioAvailable), e: \(bioEnabled), s: \(stored) };
           function post(m){ try{ window.webkit.messageHandlers.\(handlerName).postMessage(m); }catch(e){} }
           window.Android = {
             __aeolus: true,
@@ -64,12 +65,14 @@ public class AeolusShellPlugin: CAPPlugin, CAPBridgedPlugin {
             setBiometricEnabled: function(on){ st.e = !!on; post({ cmd: 'setBiometricEnabled', on: !!on }); },
             showBiometricPrompt: function(p){ post({ cmd: 'showBiometricPrompt', purpose: p === 'send' ? 'send' : 'unlock' }); },
             sendBioSupported: function(){ return st.a; },
+            needsPinUnlock: function(){ return !st.s; },
             copySensitive: function(t){ if (!t) return false; post({ cmd: 'copySensitive', text: String(t) }); return true; },
             clearWalletCache: function(){ post({ cmd: 'clearWalletCache' }); },
             emailDebugLog: function(t){ post({ cmd: 'emailDebugLog', text: String(t || '') }); return true; },
             updateBalances: function(){}, updateSyncStatus: function(){}, updateTransactions: function(){}
           };
           window.AndroidSettings = { openAppSettings: function(){ post({ cmd: 'openAppSettings' }); } };
+          window.__aeolusSetStored = function(s){ st.s = !!s; };
           window.__aeolusSetBio = function(a, e){ st.a = !!a; st.e = !!e; };
         })();
         """

@@ -3,7 +3,6 @@ import UIKit
 import BackgroundTasks
 import UserNotifications
 import Security
-import ZephyrIOS
 
 enum BgState {
     private static let d = UserDefaults.standard
@@ -14,6 +13,7 @@ enum BgState {
     private static let kSeen = "aeolus.bg.seen"
     private static let kOwn = "aeolus.bg.own"
     private static let kEngine = "aeolus.bg.engineOK"
+    private static let kWatch = "aeolus.bg.watchFile"
 
     static var enabled: Bool {
         get { d.bool(forKey: kEnabled) }
@@ -39,13 +39,18 @@ enum BgState {
         get { d.stringArray(forKey: kOwn) ?? [] }
         set { d.set(newValue, forKey: kOwn) }
     }
+    /// Each watch wallet has a file of its own, so a run that still uses the old one can't bring it back.
+    static var watchFile: String? {
+        get { d.string(forKey: kWatch) }
+        set { d.set(newValue, forKey: kWatch) }
+    }
     static var engineOK: String? {
         get { d.string(forKey: kEngine) }
         set { d.set(newValue, forKey: kEngine) }
     }
 
     static func clear() {
-        for k in [kEnabled, kAlerts, kFrom, kNode, kSeen, kOwn] { d.removeObject(forKey: k) }
+        for k in [kEnabled, kAlerts, kFrom, kNode, kSeen, kOwn, kWatch] { d.removeObject(forKey: k) }
     }
 }
 
@@ -94,8 +99,14 @@ final class WatchStore {
         return d
     }()
 
-    var keysFile: URL { dir.appendingPathComponent("keys.bin") }
-    var cacheFile: URL { dir.appendingPathComponent("cache.bin") }
+    func url(_ name: String) -> URL { dir.appendingPathComponent(name) }
+
+    /// The current watch wallet, if its file is there.
+    var file: URL? {
+        guard let n = BgState.watchFile, FileManager.default.fileExists(atPath: url(n).path) else { return nil }
+        return url(n)
+    }
+    var hasWallet: Bool { file != nil }
 
     func password(create: Bool) -> String? {
         Self.lock.lock(); defer { Self.lock.unlock() }
@@ -107,40 +118,29 @@ final class WatchStore {
         return Self.keychain.set("watch_password", string: pw) ? pw : nil
     }
 
-    var hasWallet: Bool {
-        FileManager.default.fileExists(atPath: keysFile.path) && FileManager.default.fileExists(atPath: cacheFile.path)
-    }
-
-    func read() throws -> (keys: Data, cache: Data) {
-        (try Data(contentsOf: keysFile), try Data(contentsOf: cacheFile))
-    }
-
-    func write(keys: Data, cache: Data) throws {
-        try cache.write(to: cacheFile, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-        try keys.write(to: keysFile, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-    }
-
-    func wipeFiles() {
-        try? FileManager.default.removeItem(at: keysFile)
-        try? FileManager.default.removeItem(at: cacheFile)
+    func wipeFiles(except keep: String? = nil) {
+        for f in (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
+        where keep == nil || !f.lastPathComponent.hasPrefix(keep!) {
+            try? FileManager.default.removeItem(at: f)
+        }
     }
 
     func wipe() {
+        BgState.watchFile = nil
         wipeFiles()
         Self.lock.lock(); defer { Self.lock.unlock() }
         Self.keychain.clear()
     }
 }
 
-// stop_syncing may run on another thread, but never on a closed wallet.
 final class SyncStopper: @unchecked Sendable {
     private let lock = NSLock()
-    private var wallet: OpaquePointer?
+    private var wallet: ZephyrEngine?
     private var stopped = false
 
     var isStopped: Bool { lock.lock(); defer { lock.unlock() }; return stopped }
 
-    func attach(_ w: OpaquePointer) -> Bool {
+    func attach(_ w: ZephyrEngine) -> Bool {
         lock.lock(); defer { lock.unlock() }
         if stopped { return false }
         wallet = w
@@ -152,7 +152,7 @@ final class SyncStopper: @unchecked Sendable {
     func stop() {
         lock.lock(); defer { lock.unlock() }
         stopped = true
-        if let w = wallet { zios_wallet_stop_syncing(w) }
+        wallet?.cancel()
     }
 }
 
@@ -200,7 +200,7 @@ public enum AeolusBackground {
     private static var epoch = 0
     private static var running = false
 
-    private static var engineVersion: String { String(cString: zios_version()) }
+    private static var engineVersion: String { Engine.version }
 
     private static func currentEpoch() -> Int { gate.lock(); defer { gate.unlock() }; return epoch }
     private static func bump() { gate.lock(); epoch += 1; gate.unlock() }
@@ -393,13 +393,19 @@ public enum AeolusBackground {
         guard let pw = store.password(create: true) else {
             throw Engine.Failure(message: "Could not create the background key")
         }
-        let cfg: [String: Any] = ["password": pw, "networkType": 0, "restoreHeight": tip,
-                                  "primaryAddress": source.address, "privateViewKey": source.viewKey]
-        let w = try Engine.create(config: cfg)
-        defer { Engine.close(w) }
-        let d = try Engine.data(w, password: pw)
+        let name = "watch-\(UUID().uuidString).zph"
+        let w = try ZephyrEngine()
+        do {
+            try w.createViewOnly(store.url(name), password: pw, address: source.address, viewKey: source.viewKey, from: tip)
+            w.close()
+        } catch {
+            w.close()
+            WalletStore.delete(store.url(name))
+            throw error
+        }
         bump()
-        try store.write(keys: d.keys, cache: d.cache)
+        BgState.watchFile = name
+        store.wipeFiles(except: name)
         BgState.notifyFrom = Int64(clamping: tip)
         BgState.seen = []
     }
@@ -485,7 +491,7 @@ public enum AeolusBackground {
             return true
         }
         let store = WatchStore()
-        guard store.hasWallet else {
+        guard let file = store.file else {
             BgLog.add("run skipped: no watch wallet (rebuilt when you next open the wallet)", dedupe: quiet)
             return true
         }
@@ -494,47 +500,58 @@ public enum AeolusBackground {
             return true
         }
 
-        let h: OpaquePointer
+        let h: ZephyrEngine
         do {
-            let (k, c) = try store.read()
-            h = try Engine.open(password: pw, keys: k, cache: c)
+            h = try ZephyrEngine()
+            do { try h.open(file, password: pw) } catch { h.close(); throw error }
         } catch {
+            let code = (error as? Engine.Failure)?.code
+            guard code == Engine.decryption || code == Engine.notFound else {
+                BgLog.add("watch wallet could not be opened (\(Engine.message(error))) · trying again next time", dedupe: quiet)
+                return false
+            }
             BgLog.add("watch wallet could not be opened (\(Engine.message(error))) · removed, rebuilt at next unlock")
-            ifCurrent(e) { store.wipeFiles() }
+            ifCurrent(e) { BgState.watchFile = nil; store.wipeFiles() }
             return false
         }
-        guard stopper.attach(h) else { Engine.close(h); return true }
-        defer { stopper.detach(); Engine.close(h) }
+        defer {
+            stopper.detach()
+            h.close()
+            if BgState.watchFile != file.lastPathComponent { WalletStore.delete(file) }   // replaced or wiped meanwhile
+        }
+        guard stopper.attach(h) else { return true }
 
         let node = BgState.node ?? defaultNode
         let host = URL(string: node)?.host ?? "?"
-        let before = (try? Engine.json({ zios_wallet_info(h, $0) }))?["height"] as? NSNumber
+        func height() -> NSNumber? { (try? h.object("status"))?["synced_height"] as? NSNumber }
+        let before = height()
         var daemonHeight: Int64?
         var syncNote = "not started (time limit)"
         var syncFailed = false
         if !stopper.isStopped {
             do {
-                let daemon = try NodeAllowlist.dial(node).absoluteString
-                if TorService.isOnion(host) {
-                    var waited = 0
-                    while TorService.status != "ON" && waited < 20 && !stopper.isStopped { sleep(1); waited += 1 }
-                    BgLog.add("tor \(TorService.status) after \(waited) s")
+                try NodeAllowlist.check(node)
+                try h.setNode(node, socks: try TorService.proxy(for: node) { stopper.isStopped })
+                var blocks: Int64 = 0
+                while true {
+                    let r = try h.sync(maxBlocks: 999)
+                    let n = (r["blocks_scanned"] as? NSNumber)?.int64Value ?? 0
+                    blocks += n
+                    if let d = (r["daemon_height"] as? NSNumber)?.int64Value, d > 0 { daemonHeight = d }
+                    if n == 0 || (r["done"] as? Bool) == true || (r["cancelled"] as? Bool) == true || stopper.isStopped { break }
                 }
-                try Engine.check { zios_wallet_set_daemon(h, daemon, "", "", $0) }
-                let r = try Engine.json { zios_wallet_sync(h, $0) }
-                if let d = (r["daemonHeight"] as? NSNumber)?.int64Value, d > 0 { daemonHeight = d }
-                syncNote = "\((r["fetched"] as? NSNumber)?.int64Value ?? 0) new blocks"
+                syncNote = "\(blocks) new blocks"
             } catch {
                 syncNote = stopper.isStopped ? "stopped at the time limit" : "sync failed: \(Engine.message(error))"
                 syncFailed = !stopper.isStopped
             }
         }
-        let after = (try? Engine.json({ zios_wallet_info(h, $0) }))?["height"] as? NSNumber
+        let after = height()
         if let d = daemonHeight, BgState.notifyFrom == Int64.max { BgState.notifyFrom = d }
 
         var fresh: [String] = []
         var txCount = -1
-        if let hist = try? Engine.json({ zios_wallet_tx_history(h, $0) }), let txs = hist["txs"] as? [[String: Any]] {
+        if let txs = try? h.history() {
             txCount = txs.count
             fresh = PaymentFilter.newPayments(txs: txs, seen: BgState.seen, own: Set(BgState.own),
                                               notifyFrom: BgState.notifyFrom)
@@ -549,10 +566,6 @@ public enum AeolusBackground {
         if logIt { BgLog.add((quiet ? "check" : "run") + ": node \(host) · \(syncNote) · watch block \(n(before)) → \(n(after))"
                   + " of \(daemonHeight.map(String.init) ?? "?") · watch txs \(txCount < 0 ? "?" : String(txCount))"
                   + " · new payments \(fresh.count)") }
-
-        if let d = try? Engine.data(h, password: pw) {
-            ifCurrent(e) { _ = try? store.write(keys: d.keys, cache: d.cache) }
-        }
 
         if !fresh.isEmpty {
             var announce = false

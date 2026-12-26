@@ -29,7 +29,8 @@ enum TorService {
                 lastError = nil
                 BgLog.add("tor started")
             } else {
-                lastError = Engine.take(err) ?? "tor did not start"
+                lastError = err.map { String(cString: $0) } ?? "tor did not start"
+                zios_free(err)
                 BgLog.add("tor start failed: \(lastError ?? "")")
             }
         }
@@ -64,6 +65,19 @@ enum TorService {
             out += "\n(no tor.log)"
         }
         return out
+    }
+
+    /// The engine's SOCKS proxy for an onion node, waiting up to 90 s for Tor; nil for any other node.
+    static func proxy(for url: String, stop: () -> Bool = { false }) throws -> String? {
+        guard isOnion(URL(string: url)?.host) else { return nil }
+        start()
+        let until = Date().addingTimeInterval(90)
+        while status != "ON" {
+            if stop() || Date() > until { throw Engine.Failure(message: "Tor is not connected yet — try again in a moment") }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        guard let p = socksPort else { throw Engine.Failure(message: "Tor is not connected yet — try again in a moment") }
+        return "127.0.0.1:\(p)"
     }
 
     static func isOnion(_ host: String?) -> Bool { host?.lowercased().hasSuffix(".onion") ?? false }

@@ -1,10 +1,8 @@
 (function () {
   'use strict';
-
   function plugin() {
     return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ZephyrWallet;
   }
-
   var sink = null, listenerReady = null;
   function ensureListener(P) {
     if (!listenerReady) {
@@ -12,12 +10,10 @@
     }
     return listenerReady;
   }
-
   async function makeNativeWorker(onmessage) {
     var P = plugin();
     sink = onmessage;
     await ensureListener(P);
-
     var calls = {
       loadWasm:    function ()  { return P.warmUp(); },
       openWallet:  function (m) {
@@ -25,13 +21,8 @@
         try { addr = (typeof W !== 'undefined' && W.wallet && W.wallet.address) || ''; } catch (e) {}
         return P.open({ config: m.config, expectAddress: addr });
       },
-      setDaemon:   function (m) { return P.setDaemon({ url: m.url, user: m.user || '', pass: m.pass || '' }); },
-      setListener: function ()  { return P.setListener(); },
-      sync:        function (m) {
-        var opts = {};
-        if (m && typeof m.startHeight === 'number' && m.startHeight > 0) opts.startHeight = m.startHeight;
-        return P.sync(opts);
-      },
+      setDaemon:   function (m) { return P.setDaemon({ url: m.url }); },
+      sync:        function ()  { return P.sync(); },
       stopSyncing: function ()  { return P.stopSyncing(); },
       createSubaddress: function (m) { return P.createSubaddress({ label: m.label || '', minCount: m.minCount || 0 }); },
       prepareTxs:      function (m) { return P.prepareTxs({ txConfigJson: m.txConfigJson, nodeUrl: m.nodeUrl || '', sweep: !!m.sweep }); },
@@ -43,7 +34,6 @@
       getReserveInfo: function () { return P.getReserveInfo(); },
       closeWallet: function ()  { return P.closeWallet(); }
     };
-
     var alive = true;
     return {
       postMessage: function (m) {
@@ -66,13 +56,11 @@
       }
     };
   }
-
   window.__nativeValidateAddress = function (addr) {
     var P = plugin();
     if (!P || typeof P.validateAddress !== 'function') return null;
     return P.validateAddress({ address: String(addr || '') });
   };
-
   window.__nativePost = function (url, body) {
     var P = plugin();
     if (!P || typeof P.httpPost !== 'function') return null;
@@ -90,12 +78,10 @@
       }
     );
   };
-
   window.__tor = {
     start: function () { var P = plugin(); return (P && typeof P.torStart === 'function') ? P.torStart() : null; },
     status: function () { var P = plugin(); return (P && typeof P.torStatus === 'function') ? P.torStatus() : null; }
   };
-
   var _ready = null;
   window.__nativeReady = function () {
     var P = plugin();
@@ -116,13 +102,11 @@
       return P ? P.restoreKeys({ phrase: phrase }) : null;
     }
   };
-
   window.__nativePrices = function (nodeUrl) {
     var P = plugin();
     if (!P || typeof P.getPrices !== 'function') return null;
     return P.getPrices({ nodeUrl: nodeUrl });
   };
-
   window.__nativeInitWallet = async function () {
     try {
       if (!plugin()) throw new Error('wallet plugin not found');

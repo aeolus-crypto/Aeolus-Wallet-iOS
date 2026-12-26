@@ -4,7 +4,8 @@ import Foundation
 enum NodeAllowlist {
     static let hosts: Set<String> = [
         "node.lateo.dev", "remote-node.zephyrprotocol.com", "nodes.hashvault.pro",
-        "aeolusapp73rry66dbykwbigrkxtreexlqckguc3n5ityz2znnrrlqyd.onion"
+        "aeolusapp73rry66dbykwbigrkxtreexlqckguc3n5ityz2znnrrlqyd.onion",
+        "rpczephyrj4jgtume264l4r5unjgwwoa3oev73vcmy5rczkniqrn7gad.onion"
     ]
 
     @discardableResult

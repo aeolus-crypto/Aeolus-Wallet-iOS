@@ -8,7 +8,7 @@ import json
 import re
 import sys
 
-DYNAMIC = ["selectFiat", "changeTxPage", "copyTxidFromRow", "expandTx", "histSub"]
+DYNAMIC = ["selectFiat", "changeTxPage", "copyTxidFromRow", "expandTx", "histSub", "copyCombineIds"]
 EVENTS = ["click", "input", "change", "keyup", "keydown", "submit", "focus", "blur", "load", "error"]
 
 INLINE_SCRIPT = re.compile(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", re.S)

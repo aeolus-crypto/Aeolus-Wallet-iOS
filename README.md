@@ -5,7 +5,8 @@ Non-custodial Zephyr wallet for iPhone.
 | Path | Contents |
 |---|---|
 | `app/` | Capacitor app: web UI (`www/`), Xcode project (`ios/`), native plugins (`plugins/aeolus-native/`) |
-| `zephyr-engine/` | Builds the Zephyr wallet engine and Tor into `ZephyrIOS.xcframework` |
+| `zephyr-wallet-ffi/` | The wallet engine, zephyr-wallet-ffi 0.9.5 (binary release) |
+| `zephyr-engine/` | Builds `ZephyrIOS.xcframework`; the app uses its Tor. The older wallet engine in it is no longer used |
 | `distribution/` | SideStore source and optional anisette server |
 
 ## Build
@@ -24,8 +25,13 @@ address. Turning Background Sync off, or deleting the wallet, deletes the view-o
 
 ## Tor
 
-Settings → Node → Aeolus.Onion connects through the built-in Tor. The first connection takes 10–60 seconds.
+Settings → Node → Aeolus.Onion and Zephyr RPC.Onion connect through the built-in Tor. The first connection takes 10–60 seconds.
 
 ## Face ID / Touch ID
 
 Send and Swap ask for Face ID or Touch ID once the exact fee is known. The send PIN is the fallback.
+
+## Updating from 1.2
+
+The first unlock needs the PIN: the wallet is rebuilt from the seed for the new engine and scans once from its start
+block. Back up the seed phrase before updating.

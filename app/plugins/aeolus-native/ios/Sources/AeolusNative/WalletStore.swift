@@ -16,8 +16,13 @@ final class WalletStore {
         return d
     }()
 
-    var keysFile: URL { dir.appendingPathComponent("keys.bin") }
-    var cacheFile: URL { dir.appendingPathComponent("cache.bin") }
+    var file: URL { dir.appendingPathComponent("wallet.zph") }
+    var hasWallet: Bool { FileManager.default.fileExists(atPath: file.path) }
+
+    static func delete(_ file: URL) {
+        try? FileManager.default.removeItem(at: file)
+        try? FileManager.default.removeItem(at: URL(fileURLWithPath: file.path + ".lock"))
+    }
 
     func vaultPassword() throws -> String {
         lock.lock(); defer { lock.unlock() }
@@ -31,21 +36,9 @@ final class WalletStore {
         return pw
     }
 
-    var hasWallet: Bool {
-        FileManager.default.fileExists(atPath: keysFile.path) && FileManager.default.fileExists(atPath: cacheFile.path)
-    }
-
-    func read() throws -> (keys: Data, cache: Data) {
-        (try Data(contentsOf: keysFile), try Data(contentsOf: cacheFile))
-    }
-
-    func write(keys: Data, cache: Data) throws {
-        try cache.write(to: cacheFile, options: [.atomic, .completeFileProtection])
-        try keys.write(to: keysFile, options: [.atomic, .completeFileProtection])
-    }
-
+    /// keys.bin and cache.bin are the 1.x wallet. This engine can't read them; they stay until the wallet is deleted.
     func wipeFiles() {
-        try? FileManager.default.removeItem(at: keysFile)
-        try? FileManager.default.removeItem(at: cacheFile)
+        Self.delete(file)
+        for n in ["keys.bin", "cache.bin"] { try? FileManager.default.removeItem(at: dir.appendingPathComponent(n)) }
     }
 }

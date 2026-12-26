@@ -1,0 +1,97 @@
+// Runs the wallet engine through Engine.swift in the Simulator. The offline part must pass; the part that
+// needs a public node only reports.
+import Foundation
+
+var failures = 0
+func check(_ ok: Bool, _ what: String) {
+    print((ok ? "ok   " : "FAIL ") + what)
+    if !ok { failures += 1 }
+}
+func code(_ f: () throws -> Void) -> Int {
+    do { try f(); return 0 } catch { return (error as? Engine.Failure)?.code ?? -1 }
+}
+
+let dir = FileManager.default.temporaryDirectory.appendingPathComponent("engine-\(UUID().uuidString)")
+try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+defer { try? FileManager.default.removeItem(at: dir) }
+let a = dir.appendingPathComponent("a.zph"), b = dir.appendingPathComponent("b.zph"), v = dir.appendingPathComponent("v.zph")
+let tip = "ZEPHYR3E2UhHa4tqXWs3DBHpRbQBDrX8p4eK6F3R4iozWH4zBJeG2LicLtejgizbMW3tMvemM3X6iFTnsE61mSFrFnttJDVM5uR5D"
+
+check(Engine.version == "0.9.5", "engine version \(Engine.version)")
+check(try Engine.validAddress(tip), "a real address is valid")
+check(try !Engine.validAddress(String(tip.dropLast()) + "E"), "a changed address is not")
+
+let w = try ZephyrEngine()
+var t = Date()
+let seed = try w.create(a, password: "one")
+print("     create took \(String(format: "%.1f", Date().timeIntervalSince(t))) s")
+let address = w.address, view = try w.viewKey()
+check(seed.split(separator: " ").count == 25, "25 seed words")
+check(try w.mnemonic() == seed, "seed export")
+check(view.count == 64, "view key")
+let bal = try w.balances()
+check((bal["total"] as? [String: Any])?["ZPH"] as? String == "0", "balances")
+check(try w.history().isEmpty, "empty history")
+try w.ensureSubaddresses(3)
+let sub = try w.createSubaddress("shop")
+check((sub["minor"] as? NSNumber)?.intValue == 3 && (sub["address"] as? String)?.hasPrefix("ZEPHs") == true, "subaddress 3")
+check(code { _ = try w.prepareSweep(asset: "ZPH", to: address, account: 0, subaddresses: []) } != 0, "nothing to combine is refused")
+check(code { _ = try w.relay("nope") } != 0, "relay of an unknown send is refused")
+check(code { let x = try ZephyrEngine(); defer { x.close() }; try x.open(a, password: "one") } == Engine.storage, "an open wallet is locked")
+w.close()
+check(code { let x = try ZephyrEngine(); defer { x.close() }; try x.open(a, password: "two") } == Engine.decryption, "wrong password")
+check(code { let x = try ZephyrEngine(); defer { x.close() }; try x.open(b, password: "one") } == Engine.notFound, "missing file")
+
+let r = try ZephyrEngine()
+t = Date()
+try r.open(a, password: "one")
+print("     open took \(String(format: "%.1f", Date().timeIntervalSince(t))) s")
+check(r.address == address, "reopened")
+r.close()
+let s = try ZephyrEngine()
+try s.restore(b, password: "x", mnemonic: seed, from: 650_000)
+check(s.address == address && s.restoreHeight == 650_000, "restored from the seed")
+s.close()
+
+func record(_ kind: String, height: Any = 900_000, fee: String = "0", conversion: Any = NSNull()) -> [String: Any] {
+    ZephyrEngine.record(["kind": kind, "txid": "ab", "asset": "ZSD", "amount": "5", "height": height, "fee": fee,
+                         "timestamp": 1, "confirmations": 12, "conversion": conversion, "recipients": [Any](), "locked": false])
+}
+check(record("incoming")["out"] == nil && record("mined")["out"] == nil, "incoming record")
+check(record("outgoing", fee: "1")["out"] != nil, "outgoing record")
+let c = record("conversion", height: NSNull(), fee: "1", conversion: ["to_asset": "ZPH", "amount_out": "80"])
+check(((c["in"] as? [[String: Any]])?.first?["asset"] as? String) == "ZPH" && c["inPool"] as? Bool == true, "pending swap record")
+check(record("failed", fee: "1")["failed"] as? Bool == true, "failed record")
+
+let node = "https://node.lateo.dev:443"
+do {
+    print("node spot price: \(try Engine.signedSpot(node: node)) (oracle signature checked)")
+    let p = try ZephyrEngine()
+    defer { p.close() }
+    try p.createViewOnly(v, password: "x", address: tip, viewKey: view, from: 1)
+    print("FAIL a view key that does not belong to the address was accepted")
+    failures += 1
+} catch let e as Engine.Failure where e.code == Engine.daemon {
+    print("SKIP node not reachable: \(e.message)")
+} catch { print("ok   foreign view key refused: \(Engine.message(error))") }
+do {
+    let p = try ZephyrEngine()
+    defer { p.close() }
+    let from = UInt64(ProcessInfo.processInfo.environment["SYNC_FROM"] ?? "") ?? 936_000
+    try p.createViewOnly(v, password: "x", address: address, viewKey: view, from: from)
+    try p.setNode(node, socks: nil)
+    t = Date()
+    var n: Int64 = 0
+    while Date().timeIntervalSince(t) < 60 {
+        let x = try p.sync(maxBlocks: 999)
+        n += (x["blocks_scanned"] as? NSNumber)?.int64Value ?? 0
+        print("     synced \(x["synced_height"] ?? "?") of \(x["daemon_height"] ?? "?")")
+        if x["done"] as? Bool == true { break }
+    }
+    let secs = Date().timeIntervalSince(t)
+    print("live view-only sync: \(n) blocks in \(String(format: "%.1f", secs)) s")
+    print("reserve info: \(try p.reserveInfo())")
+} catch { print("SKIP live sync: \(Engine.message(error))") }
+
+print(failures == 0 ? "ENGINE TEST PASSED" : "ENGINE TEST FAILED (\(failures))")
+exit(failures == 0 ? 0 : 1)

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
-<title>Aeolus</title>
+<title>Aeolus Wallet v1.3</title>
 <meta name="theme-color" content="#080B14">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://api.frankfurter.dev https://open.er-api.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <script src="qrcode.min.js"></script>
@@ -23,11 +23,8 @@ html,body{height:100%;overflow:hidden;background:#000}
 body{display:flex;justify-content:center;align-items:center;font-family:var(--font);color:var(--light)}
 #app{width:100%;max-width:430px;height:100vh;max-height:926px;background:var(--bg0);display:flex;flex-direction:column;position:relative;overflow:hidden}
 @media (min-width:600px){#app{max-width:100%;max-height:none;height:100vh}}
-
 #app::before{content:'';position:absolute;inset:0;background-image:linear-gradient(rgba(124,92,252,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(124,92,252,0.03) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0}
-
 .page{position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden;background:var(--bg0);z-index:1}
-
 *,*::before,*::after{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 #sh-seed .sh{overflow-y:auto;max-height:92vh}
@@ -74,15 +71,23 @@ input[type=number]{-moz-appearance:textfield}
 .sw-foot{display:flex;align-items:center;gap:12px;flex-shrink:0;margin-top:auto}
 #sw-status{flex:1;min-width:0;font-size:11.5px;line-height:1.35;color:var(--muted)}
 .sw-prev{flex-shrink:0;height:var(--swh);padding:0 30px;border:none;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font-family:var(--font);font-size:15px;font-weight:600;cursor:pointer;box-shadow:0 4px 20px var(--accent-glow)}
+.lk{display:none;align-items:center;gap:4px;color:var(--yellow);opacity:0.88;font-weight:500;font-size:11px}
+.lk.on{display:inline-flex}
+.sw-combine{flex-shrink:0;display:flex;align-items:center;gap:6px;height:38px;padding:0 10px;border:1.5px solid var(--accent);border-radius:12px;background:rgba(124,92,252,0.16);color:var(--light);font-family:var(--font);font-size:12.5px;font-weight:600;white-space:nowrap;cursor:pointer}
+@media (max-width:345px){#page-swap .ph h2+div{display:none}}
+.sw-combine:active{transform:scale(0.97);background:rgba(124,92,252,0.3)}
+.sw-combine:disabled{opacity:0.6}
 .sw-prev:active{transform:scale(0.97);opacity:0.9}
 .sw-prev:disabled{opacity:0.6}
 @media (max-height:780px){#page-swap{--swh:35px;--swg:4px}#page-swap .ph{padding-top:30px}.sw-lbl{font-size:11.5px;margin-bottom:2px}.sw-row{font-size:11.5px;padding:0}.sw-box{padding:4px 12px}#page-swap input,.sw-txt{font-size:14px}}
 @supports (container-type:size){
 .sw-body{container-type:size}
-#page-swap{--swh:clamp(31px,7cqh,58px);--swg:clamp(4px,1.5cqh,16px)}
-.sw-lbl{font-size:clamp(11.5px,2cqh,14.5px);margin-bottom:clamp(2px,0.6cqh,7px)}
-.sw-row{font-size:clamp(11.5px,1.9cqh,14.5px);padding:clamp(0px,0.3cqh,5px) 0}
-.sw-box{padding:clamp(4px,0.8cqh,11px) 14px}
+#page-swap{--swh:clamp(30px,6.1cqh,56px);--swg:clamp(3px,1.05cqh,14px)}
+.sw-lbl{font-size:clamp(11px,1.95cqh,14.5px);line-height:1.2;margin-bottom:clamp(1px,0.45cqh,6px)}
+.sw-row{font-size:clamp(11px,1.85cqh,14px);line-height:1.22;padding:clamp(0px,0.2cqh,4px) 0}
+.sw-box{padding:clamp(3px,0.6cqh,10px) 14px;margin-top:0}
+.sw-foot{position:sticky;bottom:0;z-index:5;background:var(--bg0)}
+#page-swap .sw-body{padding-bottom:6px}
 #page-swap input,.sw-txt{font-size:clamp(14px,2.4cqh,17px)}
 .sw-sel img,.sw-opt img{width:clamp(22px,4cqh,32px);height:clamp(22px,4cqh,32px)}
 .sw-prev{font-size:clamp(14px,2.4cqh,17px);padding:0 clamp(26px,5cqh,40px)}
@@ -92,18 +97,15 @@ input[type=number]{-moz-appearance:textfield}
 .scroll::-webkit-scrollbar{display:none}
 h2{font-size:20px;font-weight:700;letter-spacing:-0.3px}
 .label{font-size:10px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
-
 .btn{width:100%;padding:16px;border:none;border-radius:var(--radius);font-family:var(--font);font-size:15px;font-weight:600;cursor:pointer;transition:all 0.18s;letter-spacing:0.2px}
 .btn-p{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;box-shadow:0 4px 20px var(--accent-glow)}
 .btn-p:active{transform:scale(0.97);opacity:0.9}
 .btn-s{background:var(--dim);color:var(--light);border:1px solid var(--border2)}.btn-s:active{transform:scale(0.97)}
 .btn-c{background:linear-gradient(135deg,#FF5370,#D93050);color:#fff;box-shadow:0 4px 16px rgba(255,83,112,0.2)}.btn-c:active{transform:scale(0.97)}
-
 input,textarea{width:100%;background:var(--dim2);border:1.5px solid var(--border);border-radius:var(--rsm);padding:14px 16px;font-family:var(--font);font-size:14px;color:var(--light);outline:none;transition:border 0.2s,box-shadow 0.2s;-webkit-appearance:none;margin-bottom:0}
 input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-glow)}
 input::placeholder,textarea::placeholder{color:var(--muted)}
 textarea{resize:none;line-height:1.65}
-
 :root{--nav-h:56px}
 #bnav{background:var(--bg1);border-top:1px solid var(--border);display:none;padding:4px 0 8px;flex-shrink:0;backdrop-filter:blur(12px);overflow:hidden;align-items:stretch;position:absolute;bottom:0;left:0;right:0;z-index:10}
 .ni{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;cursor:pointer;padding:4px 0;border:none;background:transparent;color:rgba(232,238,255,0.3);transition:color 0.15s;min-width:0}
@@ -111,13 +113,10 @@ textarea{resize:none;line-height:1.65}
 .ni:active svg{transform:scale(0.88)}
 .ni.active{color:var(--accent)}
 .nl{font-family:var(--font);font-size:8px;font-weight:600;letter-spacing:0.8px;text-transform:uppercase}
-
 .ph{padding:52px 24px 16px;display:flex;justify-content:space-between;align-items:center;flex-shrink:0}
 .bb{width:38px;height:38px;border-radius:12px;background:var(--dim);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background 0.15s}
 .bb:active{background:var(--dim2)}
-
 .card{background:var(--dim2);border:1px solid var(--border);border-radius:var(--radius);padding:20px}
-
 .ca{
   flex-shrink:0;
   position:relative;
@@ -129,7 +128,6 @@ textarea{resize:none;line-height:1.65}
 }
 .ca::before{content:'';position:absolute;top:-60px;right:-60px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,rgba(124,92,252,0.18) 0%,transparent 70%);pointer-events:none}
 .ca::after{content:'';position:absolute;bottom:-40px;left:-40px;width:160px;height:160px;border-radius:50%;background:radial-gradient(circle,rgba(62,237,191,0.08) 0%,transparent 70%);pointer-events:none}
-
 #home-head{flex-shrink:0}
 #net-status-pill{
   display:flex;
@@ -150,7 +148,6 @@ textarea{resize:none;line-height:1.65}
   transition:height 0.18s ease,margin-top 0.18s ease,opacity 0.18s ease;
 }
 #net-status-pill.open{height:34px;margin-top:12px;opacity:1;border-width:1px}
-
 #home-scroll{--t:clamp(0px,(100vh - 556px)*0.72,180px)}
 #home-scroll .ca{margin-top:calc(10px + var(--t)*0.0556) !important;padding-top:calc(14px + var(--t)*0.0778);padding-bottom:calc(14px + var(--t)*0.0778)}
 #home-assets{padding-top:calc(8px + var(--t)*0.0889) !important}
@@ -162,10 +159,8 @@ textarea{resize:none;line-height:1.65}
 #recent-txs .ti{width:calc(36px + var(--t)*0.0445);height:calc(36px + var(--t)*0.0445)}
 #recent-txs > div:not(.tr){padding-top:calc(8px + var(--t)*0.0889) !important;padding-bottom:calc(8px + var(--t)*0.0889) !important}
 #home-scroll #net-status-pill.open{margin-top:calc(4px + var(--t)*0.0445)}
-
 #netdot{cursor:pointer;position:relative}
 #netdot::after{content:'';position:absolute;top:-14px;right:-14px;bottom:-14px;left:-14px;border-radius:50%}
-
 #home-assets .tr{gap:clamp(8px,3.2vw,14px)}
 #home-assets .tr > div:nth-child(2){min-width:0;flex:1 1 auto}
 #home-assets .tr > div:nth-child(2) > div:first-child{white-space:nowrap;overflow:hidden}
@@ -177,7 +172,6 @@ textarea{resize:none;line-height:1.65}
 #recent-txs .tr > div:first-child,#all-txs .tr > div:first-child{gap:clamp(8px,3vw,12px) !important}
 #home-scroll #tot-label{margin-bottom:calc(4px + var(--t)*0.0222) !important}
 #home-scroll #tot-sub{margin-top:calc(4px + var(--t)*0.0222) !important;min-height:0 !important}
-#home-scroll #tot-dots{margin-top:calc(6px + var(--t)*0.0222) !important}
 #total-bal{font-size:clamp(28px,min(11vw,6.4vh),52px) !important}
 #page-home.fit1 #tot-sub{display:none}
 #page-home.tight #home-assets .tr{padding-top:1px !important;padding-bottom:1px !important}
@@ -187,29 +181,23 @@ textarea{resize:none;line-height:1.65}
 #page-home.tight #home-scroll .home-h{margin-bottom:4px !important}
 #page-home.tight #recent-txs .tr > div:first-child{padding-top:3px !important;padding-bottom:3px !important}
 #page-home.fit2 #home-recent{display:none}
-
 #netdot{cursor:pointer;position:relative}
 #netdot::after{content:'';position:absolute;top:-14px;right:-14px;bottom:-14px;left:-14px;border-radius:50%}
-
 .so{position:absolute;inset:0;background:rgba(8,11,20,0.85);z-index:200;display:none;align-items:flex-end;backdrop-filter:blur(8px)}
 .so.open{display:flex}
 .sh{background:var(--bg1);border-radius:32px 32px 0 0;border-top:1px solid var(--border);padding:24px 24px 44px;width:100%;max-height:92vh;overflow-y:auto;animation:su 0.3s cubic-bezier(.4,0,.2,1)}
 @keyframes su{from{transform:translateY(100%)}to{transform:translateY(0)}}
 .shx{position:absolute;top:20px;right:20px;width:34px;height:34px;border-radius:10px;background:var(--dim);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:16px;color:var(--muted)}
 .shdl{width:36px;height:4px;background:rgba(232,238,255,0.15);border-radius:4px;margin:0 auto 22px}
-
 .pill{background:var(--dim2);border:1.5px solid var(--border2);border-radius:20px;padding:8px 16px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;color:var(--light);flex-shrink:0;transition:all 0.15s}
 .pill.active{background:var(--accent);color:#fff;border-color:transparent;box-shadow:0 2px 12px var(--accent-glow)}
-
 .tr{display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid var(--dim2);transition:opacity 0.15s}
 .tr:last-child{border-bottom:none}
 .ti{width:44px;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
-
 .sg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .sw{background:var(--dim2);border:1px solid var(--border);border-radius:12px;padding:10px 8px;text-align:center;transition:border-color 0.2s}
 .snum{font-size:9px;color:var(--muted);margin-bottom:4px;font-weight:600;letter-spacing:0.5px}
 .stxt{font-size:12px;font-weight:600;font-family:var(--mono);color:var(--light)}
-
 .pds{display:flex;gap:16px;justify-content:center}
 .pd{width:14px;height:14px;border-radius:50%;border:2px solid rgba(232,238,255,0.25);transition:all 0.2s}
 .pd.on{background:var(--accent);border-color:var(--accent);transform:scale(1.15);box-shadow:0 0 10px var(--accent-glow)}
@@ -219,41 +207,33 @@ textarea{resize:none;line-height:1.65}
 #sc-keypad .pk{padding:12px 0;font-size:20px}
 .pk:active{background:var(--accent);border-color:var(--accent);transform:scale(0.93);box-shadow:0 4px 16px var(--accent-glow)}
 .pkd{background:transparent;border-color:transparent;color:var(--coral);font-size:18px}
-
 .si2{display:flex;align-items:center;gap:14px;padding:16px 0;border-bottom:1px solid var(--dim2);cursor:pointer;transition:opacity 0.15s}
 .si2:active{opacity:0.7}
 .si2:last-child{border-bottom:none}
 .sii{width:44px;height:44px;border-radius:14px;background:var(--dim);display:flex;align-items:center;justify-content:center;flex-shrink:0}
-
 .nd{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px;flex-shrink:0}
 .nok{background:var(--green);box-shadow:0 0 6px rgba(62,237,191,0.5)}
 .nerr{background:var(--coral);box-shadow:0 0 6px rgba(255,83,112,0.4)}
 .nsync{background:var(--yellow);box-shadow:0 0 6px rgba(255,209,102,0.4);animation:pulse 1.2s steps(1) infinite}
 @keyframes pulse{0%{opacity:1}50%{opacity:0.4}100%{opacity:1}}
-
 #toast{position:absolute;bottom:120px;left:50%;transform:translateX(-50%);background:var(--bg2);border:1px solid var(--border2);border-radius:14px;padding:12px 18px;font-size:13px;font-weight:600;white-space:normal;overflow-wrap:anywhere;text-align:center;line-height:1.4;width:max-content;max-width:calc(100% - 32px);box-sizing:border-box;z-index:999;opacity:0;transition:opacity 0.25s,transform 0.25s;pointer-events:none;transform:translateX(-50%) translateY(6px)}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-
 .lo{position:absolute;inset:0;background:rgba(8,11,20,0.96);z-index:500;display:none;flex-direction:column;align-items:center;justify-content:center;gap:20px;backdrop-filter:blur(4px)}
 .lo.show{display:flex}
 @keyframes spin{to{transform:rotate(360deg)}}
 .spinner{width:40px;height:40px;border:3px solid var(--dim);border-top-color:var(--accent);border-radius:50%;animation:spin 1s steps(8) infinite}
 #sync-btn.syncing svg{animation:spin 1.2s steps(8) infinite;transform-origin:center}
 #sync-btn.syncing{color:var(--accent);border-color:var(--accent);opacity:0.85}
-
 .sp{height:16px}.sp2{height:24px}.sp3{height:32px}
-
 .skel{background:linear-gradient(90deg,var(--dim) 25%,rgba(232,238,255,0.12) 50%,var(--dim) 75%);background-size:200% 100%;animation:shimmer 1.5s infinite;border-radius:8px;}
 @keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
 .skel-line{height:14px;margin-bottom:8px;}
-.skel-bal{height:48px;width:60%;margin:0 auto;}
 .skel-card{height:72px;border-radius:20px;margin-bottom:12px;}
 #skeleton-home{padding:6px 24px 0;}
 .ab-row{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--dim2)}
 .ab-av{width:40px;height:40px;border-radius:13px;background:var(--dim);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;color:var(--accent);flex-shrink:0}
 .ab-nm{font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ab-ad{font-size:11px;color:var(--muted);font-family:var(--mono);margin-top:2px}
-.ab-x{background:none;border:none;color:var(--muted);font-size:18px;padding:6px 8px;cursor:pointer}
 .ab-btn{position:absolute;right:12px;top:50%;transform:translateY(-50%);background:var(--dim);border:1px solid var(--border);border-radius:10px;padding:7px 9px;cursor:pointer;display:flex;align-items:center}
 #sh-book{z-index:260}
 .hf-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:0 24px 8px;flex-shrink:0}
@@ -265,14 +245,12 @@ textarea{resize:none;line-height:1.65}
 .hf-pill.wide{flex-basis:96px}
 .hf-pill.fill{flex:1 1 0;min-width:0}
 </style>
-
 <style id="native-scan-css">
   html.scanner-active, body.scanner-active { background: transparent !important; }
   body.scanner-active #qr-scanner-modal { background: transparent !important; visibility:visible; }
   body.scanner-active #qr-scanner-modal .qr-frame-box { background: transparent !important; }
   body.scanner-active #qr-scanner-modal video,
   body.scanner-active #qr-scanner-modal #qr-display-canvas { display:none !important; }
-
   #qr-scan-mask{
     position:fixed; inset:0; z-index:299; pointer-events:none; display:none;
   }
@@ -287,14 +265,12 @@ textarea{resize:none;line-height:1.65}
 </head>
 <body>
 <div id="app">
-
 <div class="lo" id="lo">
   <img src="aeolus_logo.png" style="width:80px;height:80px;border-radius:24px">
   <div style="font-size:22px;font-weight:800">Aeolus</div>
   <div class="spinner"></div>
   <div id="lmsg" style="font-size:13px;color:var(--muted)">Starting...</div>
 </div>
-
 <div class="page hidden" id="page-onboard">
   <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 28px;gap:20px;background:linear-gradient(160deg,var(--bg1) 0%,var(--bg0) 60%)">
     <img src="aeolus_logo.png" style="width:88px;height:88px;border-radius:26px">
@@ -308,7 +284,6 @@ textarea{resize:none;line-height:1.65}
     </div>
   </div>
 </div>
-
 <div class="page hidden" id="page-create">
   <div class="ph">
     <button class="bb" onclick="goPage('page-onboard')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg></button>
@@ -333,7 +308,6 @@ textarea{resize:none;line-height:1.65}
     <button class="btn btn-p" id="btn-next" onclick="goSetupPin()" disabled style="opacity:0.4">I've Written Down My Seed →</button>
   </div>
 </div>
-
 <div class="page hidden" id="page-setup-pin">
   <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 28px;gap:24px;background:linear-gradient(160deg,var(--bg1) 0%,var(--bg0) 60%)">
     <div style="display:flex;gap:8px;width:100%;max-width:300px">
@@ -365,35 +339,29 @@ textarea{resize:none;line-height:1.65}
     <div style="font-size:11px;color:var(--muted);text-align:center;line-height:1.5;max-width:280px">10 wrong attempts on the lock screen will erase this wallet — keep your seed phrase backed up.</div>
   </div>
 </div>
-
 <div class="page hidden" id="page-import-seed">
   <div class="ph">
     <button class="bb" onclick="goPage('page-onboard')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg></button>
     <h2>Import Seed</h2><div style="width:38px"></div>
   </div>
   <div class="scroll" style="padding:0 24px 40px">
-
     <div class="label">Your 25-word seed phrase</div>
     <textarea id="imp-seed" rows="6" placeholder="word1 word2 word3 ... word25" style="font-family:var(--mono);font-size:13px;line-height:1.7;margin-bottom:6px"></textarea>
     <div style="font-size:11px;color:var(--muted);margin-bottom:20px">Enter all 25 words separated by spaces</div>
-
     <div class="label">Where to start syncing</div>
     <div style="display:flex;gap:8px;margin-bottom:14px">
       <button class="pill active" id="sync-opt-0" onclick="selectSyncOpt(0,this)">From block 0</button>
       <button class="pill" id="sync-opt-1" onclick="selectSyncOpt(1,this)">Custom height</button>
     </div>
-
     <div id="restore-height-wrap" style="display:none;margin-bottom:20px">
       <div class="label">Block Height</div>
       <input id="imp-restore-height" type="number" inputmode="numeric" pattern="[0-9]*" placeholder="e.g. 750000" min="0" style="margin-bottom:6px">
       <div style="font-size:11px;color:var(--muted)">Enter the block height when your wallet was created. Skips older blocks for much faster sync.</div>
     </div>
-
     <button class="btn btn-p" onclick="doImportSeed()">Import Wallet →</button>
     <div id="imp-seed-status" style="margin-top:14px;font-size:13px;text-align:center;color:var(--muted)"></div>
   </div>
 </div>
-
 <div class="page hidden" id="page-pin">
   <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 28px;gap:28px;background:linear-gradient(160deg,var(--bg1) 0%,var(--bg0) 60%)">
     <div style="display:flex;flex-direction:column;align-items:center;gap:10px">
@@ -416,7 +384,6 @@ textarea{resize:none;line-height:1.65}
     <button id="bio-btn" onclick="tryBiometric()" style="visibility:hidden;background:none;border:none;color:var(--muted);font-size:13px;cursor:pointer;padding:8px 16px;font-family:var(--font)">Use Fingerprint</button>
   </div>
 </div>
-
 <div class="page hidden" id="page-home">
   <div id="skeleton-home" style="display:none">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
@@ -459,10 +426,10 @@ textarea{resize:none;line-height:1.65}
       <span id="sync-blocks" style="display:none"></span>
       <span id="sync-elapsed" style="display:none"></span>
       <div class="home-h" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h2 style="font-size:16px">Assets</h2><div style="font-size:11px;color:var(--muted)" id="syncinfo"></div></div>
-      <div class="tr"><img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTYiIGhlaWdodD0iOTYiIHZpZXdCb3g9IjAgMCA5NiA5NiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGNpcmNsZSBjeD0iNDgiIGN5PSI0OCIgcj0iNDgiIGZpbGw9IiMyODI1NTQiLz4KPGcgY2xpcC1wYXRoPSJ1cmwoI2NsaXAwXzI1XzIzOSkiPgo8cGF0aCBkPSJNMzggMzJINjhMNTQuOSA0NS4zOTNINjUuNUw2MC41IDUwLjUwNDhINDkuOUw0MS43IDU4Ljg4ODJINjNMNTggNjRIMjhMNDEuMiA1MC41MDQ4SDMwLjVMMzUuNSA0NS4zOTNINDYuMkw1NC4zIDM3LjExMThIMzNMMzggMzJaIiBmaWxsPSIjRjVGNUZBIi8+CjwvZz4KPGRlZnM+CjxjbGlwUGF0aCBpZD0iY2xpcDBfMjVfMjM5Ij4KPHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjMyIiBmaWxsPSJ3aGl0ZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjggMzIpIi8+CjwvY2xpcFBhdGg+CjwvZGVmcz4KPC9zdmc+Cgo=" style="width:48px;height:48px;flex-shrink:0;display:block"><div style="flex:1"><div style="font-size:15px;font-weight:700">Zephyr</div><div style="font-size:12px;color:#7C5CFC;font-weight:600;margin-top:2px">ZPH</div></div><div style="text-align:right"><div style="font-size:15px;font-weight:700;font-family:var(--mono)" id="b-zph">0.000000</div><div style="font-size:12px;color:var(--muted);font-family:var(--mono)" id="u-zph">$0.00</div></div></div>
-      <div class="tr"><img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTYiIGhlaWdodD0iOTYiIHZpZXdCb3g9IjAgMCA5NiA5NiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGNpcmNsZSBjeD0iNDgiIGN5PSI0OCIgcj0iNDgiIGZpbGw9IiMyODI1NTQiLz4KPGcgY2xpcC1wYXRoPSJ1cmwoI2NsaXAwX3pzZCkiPgo8cGF0aCBkPSJNMzggMzJINjhMNTQuOSA0NS4zOTNINjUuNUw2MC41IDUwLjUwNDhINDkuOUw0MS43IDU4Ljg4ODJINjNMNTggNjRIMjhMNDEuMiA1MC41MDQ4SDMwLjVMMzUuNSA0NS4zOTNINDYuMkw1NC4zIDM3LjExMThIMzNMMzggMzJaIiBmaWxsPSIjRjVGNUZBIi8+CjwvZz4KPGNpcmNsZSBjeD0iNzYiIGN5PSI3NiIgcj0iMTQiIGZpbGw9IiMzMUJCODEiIHN0cm9rZT0iI0Y1RjVGQSIgc3Ryb2tlLXdpZHRoPSIyIi8+Cjx0ZXh0IHg9Ijc2IiB5PSI4MS41IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0iQXJpYWwgQmxhY2ssQXJpYWwsc2Fucy1zZXJpZiIgZm9udC13ZWlnaHQ9IjkwMCIgZm9udC1zaXplPSIxNiIgZmlsbD0iI0Y1RjVGQSI+JDwvdGV4dD4KPGRlZnM+CjxjbGlwUGF0aCBpZD0iY2xpcDBfenNkIj4KPHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjMyIiBmaWxsPSJ3aGl0ZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjggMzIpIi8+CjwvY2xpcFBhdGg+CjwvZGVmcz4KPC9zdmc+" style="width:52px;height:52px;flex-shrink:0;display:block"><div style="flex:1"><div style="font-size:15px;font-weight:700">Zephyr Stable Dollar</div><div style="font-size:12px;color:#3EEDBF;font-weight:600;margin-top:2px">ZSD</div></div><div style="text-align:right"><div style="font-size:15px;font-weight:700;font-family:var(--mono)" id="b-zsd">0.000000</div><div style="font-size:12px;color:var(--muted);font-family:var(--mono)" id="u-zsd">$0.00</div></div></div>
-      <div class="tr"><img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTYiIGhlaWdodD0iOTYiIHZpZXdCb3g9IjAgMCA5NiA5NiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGNpcmNsZSBjeD0iNDgiIGN5PSI0OCIgcj0iNDgiIGZpbGw9IiMyODI1NTQiLz4KPGcgY2xpcC1wYXRoPSJ1cmwoI2NsaXAwX3pycykiPgo8cGF0aCBkPSJNMzggMzJINjhMNTQuOSA0NS4zOTNINjUuNUw2MC41IDUwLjUwNDhINDkuOUw0MS43IDU4Ljg4ODJINjNMNTggNjRIMjhMNDEuMiA1MC41MDQ4SDMwLjVMMzUuNSA0NS4zOTNINDYuMkw1NC4zIDM3LjExMThIMzNMMzggMzJaIiBmaWxsPSIjRjVGNUZBIi8+CjwvZz4KPGNpcmNsZSBjeD0iNzYiIGN5PSI3NiIgcj0iMTQiIGZpbGw9IiNFQjQ2MzQiIHN0cm9rZT0iI0Y1RjVGQSIgc3Ryb2tlLXdpZHRoPSIyIi8+Cjx0ZXh0IHg9Ijc2IiB5PSI4MS41IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0iQXJpYWwgQmxhY2ssQXJpYWwsc2Fucy1zZXJpZiIgZm9udC13ZWlnaHQ9IjkwMCIgZm9udC1zaXplPSIxNiIgZmlsbD0iI0Y1RjVGQSI+UjwvdGV4dD4KPGRlZnM+CjxjbGlwUGF0aCBpZD0iY2xpcDBfenJzIj4KPHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjMyIiBmaWxsPSJ3aGl0ZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjggMzIpIi8+CjwvY2xpcFBhdGg+CjwvZGVmcz4KPC9zdmc+" style="width:52px;height:52px;flex-shrink:0;display:block"><div style="flex:1"><div style="font-size:15px;font-weight:700">Zephyr Reserve Share</div><div style="font-size:12px;color:#FF5370;font-weight:600;margin-top:2px">ZRS</div></div><div style="text-align:right"><div style="font-size:15px;font-weight:700;font-family:var(--mono)" id="b-zrs">0.000000</div><div style="font-size:12px;color:var(--muted);font-family:var(--mono)" id="u-zrs">$0.00</div></div></div>
-      <div class="tr"><img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTYiIGhlaWdodD0iOTYiIHZpZXdCb3g9IjAgMCA5NiA5NiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGNpcmNsZSBjeD0iNDgiIGN5PSI0OCIgcj0iNDgiIGZpbGw9IiMyODI1NTQiLz4KPGcgY2xpcC1wYXRoPSJ1cmwoI2NsaXAwX3p5cykiPgo8cGF0aCBkPSJNMzggMzJINjhMNTQuOSA0NS4zOTNINjUuNUw2MC41IDUwLjUwNDhINDkuOUw0MS43IDU4Ljg4ODJINjNMNTggNjRIMjhMNDEuMiA1MC41MDQ4SDMwLjVMMzUuNSA0NS4zOTNINDYuMkw1NC4zIDM3LjExMThIMzNMMzggMzJaIiBmaWxsPSIjRjVGNUZBIi8+CjwvZz4KPGNpcmNsZSBjeD0iNzYiIGN5PSI3NiIgcj0iMTQiIGZpbGw9IiMzNDlFRUIiIHN0cm9rZT0iI0Y1RjVGQSIgc3Ryb2tlLXdpZHRoPSIyIi8+Cjx0ZXh0IHg9Ijc2IiB5PSI4MS41IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0iQXJpYWwgQmxhY2ssQXJpYWwsc2Fucy1zZXJpZiIgZm9udC13ZWlnaHQ9IjkwMCIgZm9udC1zaXplPSIxNiIgZmlsbD0iI0Y1RjVGQSI+WTwvdGV4dD4KPGRlZnM+CjxjbGlwUGF0aCBpZD0iY2xpcDBfenlzIj4KPHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjMyIiBmaWxsPSJ3aGl0ZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjggMzIpIi8+CjwvY2xpcFBhdGg+CjwvZGVmcz4KPC9zdmc+" style="width:52px;height:52px;flex-shrink:0;display:block"><div style="flex:1"><div style="font-size:15px;font-weight:700">Zephyr Yield Share</div><div style="font-size:12px;color:#38BDF8;font-weight:600;margin-top:2px">ZYS</div></div><div style="text-align:right"><div style="font-size:15px;font-weight:700;font-family:var(--mono)" id="b-zys">0.000000</div><div style="font-size:12px;color:var(--muted);font-family:var(--mono)" id="u-zys">$0.00</div></div></div>
+      <div class="tr"><img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTYiIGhlaWdodD0iOTYiIHZpZXdCb3g9IjAgMCA5NiA5NiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGNpcmNsZSBjeD0iNDgiIGN5PSI0OCIgcj0iNDgiIGZpbGw9IiMyODI1NTQiLz4KPGcgY2xpcC1wYXRoPSJ1cmwoI2NsaXAwXzI1XzIzOSkiPgo8cGF0aCBkPSJNMzggMzJINjhMNTQuOSA0NS4zOTNINjUuNUw2MC41IDUwLjUwNDhINDkuOUw0MS43IDU4Ljg4ODJINjNMNTggNjRIMjhMNDEuMiA1MC41MDQ4SDMwLjVMMzUuNSA0NS4zOTNINDYuMkw1NC4zIDM3LjExMThIMzNMMzggMzJaIiBmaWxsPSIjRjVGNUZBIi8+CjwvZz4KPGRlZnM+CjxjbGlwUGF0aCBpZD0iY2xpcDBfMjVfMjM5Ij4KPHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjMyIiBmaWxsPSJ3aGl0ZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjggMzIpIi8+CjwvY2xpcFBhdGg+CjwvZGVmcz4KPC9zdmc+Cgo=" style="width:48px;height:48px;flex-shrink:0;display:block"><div style="flex:1"><div style="font-size:15px;font-weight:700">Zephyr</div><div style="font-size:12px;color:#7C5CFC;font-weight:600;margin-top:2px;display:flex;align-items:center;gap:8px;white-space:nowrap">ZPH<span class="lk" id="lk-zph"></span></div></div><div style="text-align:right"><div style="font-size:15px;font-weight:700;font-family:var(--mono)" id="b-zph">0.000000</div><div style="font-size:12px;color:var(--muted);font-family:var(--mono)" id="u-zph">$0.00</div></div></div>
+      <div class="tr"><img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTYiIGhlaWdodD0iOTYiIHZpZXdCb3g9IjAgMCA5NiA5NiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGNpcmNsZSBjeD0iNDgiIGN5PSI0OCIgcj0iNDgiIGZpbGw9IiMyODI1NTQiLz4KPGcgY2xpcC1wYXRoPSJ1cmwoI2NsaXAwX3pzZCkiPgo8cGF0aCBkPSJNMzggMzJINjhMNTQuOSA0NS4zOTNINjUuNUw2MC41IDUwLjUwNDhINDkuOUw0MS43IDU4Ljg4ODJINjNMNTggNjRIMjhMNDEuMiA1MC41MDQ4SDMwLjVMMzUuNSA0NS4zOTNINDYuMkw1NC4zIDM3LjExMThIMzNMMzggMzJaIiBmaWxsPSIjRjVGNUZBIi8+CjwvZz4KPGNpcmNsZSBjeD0iNzYiIGN5PSI3NiIgcj0iMTQiIGZpbGw9IiMzMUJCODEiIHN0cm9rZT0iI0Y1RjVGQSIgc3Ryb2tlLXdpZHRoPSIyIi8+Cjx0ZXh0IHg9Ijc2IiB5PSI4MS41IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0iQXJpYWwgQmxhY2ssQXJpYWwsc2Fucy1zZXJpZiIgZm9udC13ZWlnaHQ9IjkwMCIgZm9udC1zaXplPSIxNiIgZmlsbD0iI0Y1RjVGQSI+JDwvdGV4dD4KPGRlZnM+CjxjbGlwUGF0aCBpZD0iY2xpcDBfenNkIj4KPHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjMyIiBmaWxsPSJ3aGl0ZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjggMzIpIi8+CjwvY2xpcFBhdGg+CjwvZGVmcz4KPC9zdmc+" style="width:52px;height:52px;flex-shrink:0;display:block"><div style="flex:1"><div style="font-size:15px;font-weight:700">Zephyr Stable Dollar</div><div style="font-size:12px;color:#3EEDBF;font-weight:600;margin-top:2px;display:flex;align-items:center;gap:8px;white-space:nowrap">ZSD<span class="lk" id="lk-zsd"></span></div></div><div style="text-align:right"><div style="font-size:15px;font-weight:700;font-family:var(--mono)" id="b-zsd">0.000000</div><div style="font-size:12px;color:var(--muted);font-family:var(--mono)" id="u-zsd">$0.00</div></div></div>
+      <div class="tr"><img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTYiIGhlaWdodD0iOTYiIHZpZXdCb3g9IjAgMCA5NiA5NiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGNpcmNsZSBjeD0iNDgiIGN5PSI0OCIgcj0iNDgiIGZpbGw9IiMyODI1NTQiLz4KPGcgY2xpcC1wYXRoPSJ1cmwoI2NsaXAwX3pycykiPgo8cGF0aCBkPSJNMzggMzJINjhMNTQuOSA0NS4zOTNINjUuNUw2MC41IDUwLjUwNDhINDkuOUw0MS43IDU4Ljg4ODJINjNMNTggNjRIMjhMNDEuMiA1MC41MDQ4SDMwLjVMMzUuNSA0NS4zOTNINDYuMkw1NC4zIDM3LjExMThIMzNMMzggMzJaIiBmaWxsPSIjRjVGNUZBIi8+CjwvZz4KPGNpcmNsZSBjeD0iNzYiIGN5PSI3NiIgcj0iMTQiIGZpbGw9IiNFQjQ2MzQiIHN0cm9rZT0iI0Y1RjVGQSIgc3Ryb2tlLXdpZHRoPSIyIi8+Cjx0ZXh0IHg9Ijc2IiB5PSI4MS41IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0iQXJpYWwgQmxhY2ssQXJpYWwsc2Fucy1zZXJpZiIgZm9udC13ZWlnaHQ9IjkwMCIgZm9udC1zaXplPSIxNiIgZmlsbD0iI0Y1RjVGQSI+UjwvdGV4dD4KPGRlZnM+CjxjbGlwUGF0aCBpZD0iY2xpcDBfenJzIj4KPHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjMyIiBmaWxsPSJ3aGl0ZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjggMzIpIi8+CjwvY2xpcFBhdGg+CjwvZGVmcz4KPC9zdmc+" style="width:52px;height:52px;flex-shrink:0;display:block"><div style="flex:1"><div style="font-size:15px;font-weight:700">Zephyr Reserve Share</div><div style="font-size:12px;color:#FF5370;font-weight:600;margin-top:2px;display:flex;align-items:center;gap:8px;white-space:nowrap">ZRS<span class="lk" id="lk-zrs"></span></div></div><div style="text-align:right"><div style="font-size:15px;font-weight:700;font-family:var(--mono)" id="b-zrs">0.000000</div><div style="font-size:12px;color:var(--muted);font-family:var(--mono)" id="u-zrs">$0.00</div></div></div>
+      <div class="tr"><img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTYiIGhlaWdodD0iOTYiIHZpZXdCb3g9IjAgMCA5NiA5NiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGNpcmNsZSBjeD0iNDgiIGN5PSI0OCIgcj0iNDgiIGZpbGw9IiMyODI1NTQiLz4KPGcgY2xpcC1wYXRoPSJ1cmwoI2NsaXAwX3p5cykiPgo8cGF0aCBkPSJNMzggMzJINjhMNTQuOSA0NS4zOTNINjUuNUw2MC41IDUwLjUwNDhINDkuOUw0MS43IDU4Ljg4ODJINjNMNTggNjRIMjhMNDEuMiA1MC41MDQ4SDMwLjVMMzUuNSA0NS4zOTNINDYuMkw1NC4zIDM3LjExMThIMzNMMzggMzJaIiBmaWxsPSIjRjVGNUZBIi8+CjwvZz4KPGNpcmNsZSBjeD0iNzYiIGN5PSI3NiIgcj0iMTQiIGZpbGw9IiMzNDlFRUIiIHN0cm9rZT0iI0Y1RjVGQSIgc3Ryb2tlLXdpZHRoPSIyIi8+Cjx0ZXh0IHg9Ijc2IiB5PSI4MS41IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0iQXJpYWwgQmxhY2ssQXJpYWwsc2Fucy1zZXJpZiIgZm9udC13ZWlnaHQ9IjkwMCIgZm9udC1zaXplPSIxNiIgZmlsbD0iI0Y1RjVGQSI+WTwvdGV4dD4KPGRlZnM+CjxjbGlwUGF0aCBpZD0iY2xpcDBfenlzIj4KPHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjMyIiBmaWxsPSJ3aGl0ZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjggMzIpIi8+CjwvY2xpcFBhdGg+CjwvZGVmcz4KPC9zdmc+" style="width:52px;height:52px;flex-shrink:0;display:block"><div style="flex:1"><div style="font-size:15px;font-weight:700">Zephyr Yield Share</div><div style="font-size:12px;color:#38BDF8;font-weight:600;margin-top:2px;display:flex;align-items:center;gap:8px;white-space:nowrap">ZYS<span class="lk" id="lk-zys"></span></div></div><div style="text-align:right"><div style="font-size:15px;font-weight:700;font-family:var(--mono)" id="b-zys">0.000000</div><div style="font-size:12px;color:var(--muted);font-family:var(--mono)" id="u-zys">$0.00</div></div></div>
     </div>
     <div id="home-recent" style="padding:16px 24px 10px">
       <div class="home-h" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h2 style="font-size:16px">Recent</h2><span style="font-size:11px;color:var(--accent);cursor:pointer;text-transform:uppercase;letter-spacing:0.5px" onclick="navTo('history')">See All</span></div>
@@ -470,7 +437,6 @@ textarea{resize:none;line-height:1.65}
     </div>
   </div>
 </div>
-
 <div id="bnav">
   <button class="ni" id="nav-history" onclick="navTo('history')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><span class="nl">History</span></button>
   <button class="ni" id="nav-send" onclick="openSend()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg><span class="nl">Send</span></button>
@@ -478,18 +444,17 @@ textarea{resize:none;line-height:1.65}
   <button class="ni" id="nav-recv" onclick="openRecv()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg><span class="nl">Receive</span></button>
   <button class="ni" id="nav-swap" onclick="navTo('swap')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9"/><line x1="3" y1="5" x2="21" y2="5"/><polyline points="7 23 3 19 7 15"/><line x1="21" y1="19" x2="3" y2="19"/></svg><span class="nl">Swap</span></button>
 </div>
-
 <div class="page hidden" id="page-swap">
-  <div class="ph"><div><h2>Swap</h2><div style="font-size:12.5px;color:var(--muted);margin-top:3px">Swap between Zephyr assets</div></div></div>
+  <div class="ph"><div><h2>Swap</h2><div style="font-size:12.5px;color:var(--muted);margin-top:3px;white-space:nowrap">Swap between Zephyr assets</div></div>
+    <button class="sw-combine" id="sw-combine" onclick="swCombine()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v4a5 5 0 0 0 5 5h9"/><path d="M5 21v-4a5 5 0 0 1 5-5"/><polyline points="15 8 19 12 15 16"/></svg>Combine Coins</button>
+  </div>
   <div class="sw-body">
     <div class="sw-hr"></div>
-
     <div class="sw-field">
       <div class="sw-lbl">From Asset</div>
       <div class="sw-sel" onclick="swToggle('from')"><img id="sw-from-ico" alt=""><div class="sw-txt" id="sw-from-txt">Zephyr<span>ZPH</span></div><div class="sw-caret"></div></div>
       <div class="sw-menu" id="sw-from-menu" style="display:none"></div>
     </div>
-
     <div class="sw-field">
       <div class="sw-lbl" id="sw-amt-lbl">From Amount (Avail: 0.00)</div>
       <div style="position:relative">
@@ -497,29 +462,24 @@ textarea{resize:none;line-height:1.65}
         <button class="sw-max" onclick="swMax()">MAX</button>
       </div>
     </div>
-
     <div class="sw-field">
       <div class="sw-lbl">To Asset</div>
       <div class="sw-sel" onclick="swToggle('to')"><img id="sw-to-ico" alt=""><div class="sw-txt" id="sw-to-txt">Zephyr Stable Dollar<span>ZSD</span></div><div class="sw-caret"></div></div>
       <div class="sw-menu" id="sw-to-menu" style="display:none"></div>
     </div>
-
     <div class="sw-field">
       <div class="sw-lbl">To Amount</div>
       <input id="sw-to-amt" type="number" inputmode="decimal" step="any" min="0" enterkeyhint="done" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Enter amount" oninput="swOnToAmt(this)">
     </div>
-
     <div class="sw-field">
       <div class="sw-lbl">From Address (Optional)</div>
       <div class="sw-sel" onclick="swToggle('src')"><div class="sw-txt" id="sw-src-txt">All Addresses<span>(Default)</span></div><div class="sw-caret"></div></div>
       <div class="sw-menu" id="sw-src-menu" style="display:none"></div>
     </div>
-
     <div class="sw-field">
       <div class="sw-lbl">Recipient Address (Optional)</div>
       <div style="position:relative"><input id="sw-addr" type="text" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Swap to another address" style="padding-right:52px"><button class="ab-btn" onclick="abOpen('sw-addr')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></button></div>
     </div>
-
     <div class="sw-box">
       <div class="sw-row"><span>Rate (Spot)</span><span id="sw-rate">—</span></div>
       <div class="sw-row"><span>Rate (24h Average)</span><span id="sw-rate-ma">—</span></div>
@@ -529,14 +489,12 @@ textarea{resize:none;line-height:1.65}
       <div class="sw-row"><span>Conversion Fee</span><span id="sw-i-fee">ZPH</span></div>
       <div class="sw-row"><span>Unlock Time</span><span>~20m</span></div>
     </div>
-
     <div class="sw-foot">
       <div id="sw-status"></div>
       <button class="sw-prev" id="sw-btn" onclick="swPreview()">Preview</button>
     </div>
   </div>
 </div>
-
 <div class="page hidden" id="page-history">
   <div class="ph" style="padding-bottom:8px">
     <h2>History</h2>
@@ -565,7 +523,6 @@ textarea{resize:none;line-height:1.65}
   <div class="hf-sub" id="hf-sub" style="display:none"></div>
   <div class="scroll" style="padding:0 24px 16px"><div id="all-txs"><div style="font-size:13px;color:var(--muted);text-align:center;padding:40px 0">No transactions yet</div></div></div>
 </div>
-
 <div class="page hidden" id="page-settings">
   <div class="ph"><h2>Settings</h2></div>
   <div class="scroll" style="padding:0 24px 16px">
@@ -633,11 +590,6 @@ textarea{resize:none;line-height:1.65}
       <div style="flex:1"><div style="font-size:15px;font-weight:600">Payment Alerts</div><div id="payalerts-sub" style="font-size:12px;color:var(--muted);margin-top:2px">Needs Background Sync</div></div>
       <div id="payalerts-dot" style="width:36px;height:20px;border-radius:10px;background:var(--dim);position:relative;transition:.3s;flex-shrink:0"><div id="payalerts-knob" style="position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:white;transition:.3s"></div></div>
     </div>
-    <div class="si2" onclick="toggleHistSrc()">
-      <div class="sii" style="background:rgba(54,207,149,0.12)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#36cf95" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg></div>
-      <div style="flex:1"><div style="font-size:15px;font-weight:600">History from Wallet Records</div><div id="histsrc-sub" style="font-size:12px;color:var(--muted);margin-top:2px">Off · history built from balance changes</div></div>
-      <div id="histsrc-dot" style="width:36px;height:20px;border-radius:10px;background:var(--dim);position:relative;transition:.3s;flex-shrink:0"><div id="histsrc-knob" style="position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:white;transition:.3s"></div></div>
-    </div>
     <div class="si2" onclick="emailDebugLog()">
       <div class="sii" style="background:rgba(99,72,255,0.12)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg></div>
       <div style="flex:1"><div style="font-size:15px;font-weight:600">Email Debug Log</div><div style="font-size:12px;color:var(--muted);margin-top:2px">Opens your mail app · to aeoluswallet@protonmail.com</div></div>
@@ -650,20 +602,17 @@ textarea{resize:none;line-height:1.65}
     </div>
     <div class="sp3"></div>
     <div style="font-size:11px;color:var(--muted);text-align:center">Aeolus · ZPH · ZSD · ZRS · ZYS</div>
-    <div id="app-version" style="font-size:11px;color:var(--muted);text-align:center;margin-top:4px">Aeolus v1.2</div>
+    <div id="app-version" style="font-size:11px;color:var(--muted);text-align:center;margin-top:4px">Aeolus Wallet v1.3</div>
   </div>
 </div>
-
 <div class="page hidden" id="page-node">
   <div class="ph">
     <button class="bb" onclick="navTo('settings')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg></button>
     <h2>Select Node</h2><div style="width:38px"></div>
   </div>
   <div class="scroll" style="padding:0 24px 40px">
-
     <div class="label">Public Nodes</div>
     <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:24px">
-
       <div class="node-card card" id="nc-0" onclick="selectAndSaveNode('https://node.lateo.dev:443',0)" style="cursor:pointer;padding:14px 16px">
         <div style="display:flex;align-items:center;justify-content:space-between">
           <div>
@@ -730,9 +679,22 @@ textarea{resize:none;line-height:1.65}
           </div>
         </div>
       </div>
-
+      <div class="node-card card" id="nc-5" onclick="selectAndSaveNode('http://rpczephyrj4jgtume264l4r5unjgwwoa3oev73vcmy5rczkniqrn7gad.onion',5)" style="cursor:pointer;padding:14px 16px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+          <div style="min-width:0;flex:1">
+            <div style="display:flex;align-items:center;gap:8px">
+              <div style="font-size:13px;font-weight:700">Zephyr RPC.Onion</div>
+              <span style="font-size:9px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;background:rgba(99,72,255,0.15);color:var(--accent);border-radius:6px;padding:2px 7px">TOR</span>
+            </div>
+            <div style="font-size:11px;color:var(--muted);font-family:var(--mono);margin-top:3px;overflow-wrap:anywhere;word-break:break-all;line-height:1.4">rpczephyrj4jgtume264l4r5unjgwwoa3oev73vcmy5rczkniqrn7gad.onion</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+            <span style="font-size:11px;color:var(--muted);font-family:var(--mono)" id="ping-5">—</span>
+            <div class="nd" id="dot-5"></div>
+          </div>
+        </div>
+      </div>
     </div>
-
     <div style="display:flex;gap:10px;margin-top:4px">
       <button class="btn btn-s" style="flex:1" onclick="testAllNodes()">Test All Nodes</button>
       <button class="btn btn-p" style="flex:1" onclick="autoPick()">Auto Pick Best</button>
@@ -740,7 +702,6 @@ textarea{resize:none;line-height:1.65}
     <div id="node-test" style="margin-top:14px;font-size:13px;text-align:center;font-family:var(--mono)"></div>
   </div>
 </div>
-
 <div class="so" id="sh-tor">
   <div class="sh" style="position:relative">
     <button class="shx" onclick="torNoteCancel()">✕</button>
@@ -749,7 +710,7 @@ textarea{resize:none;line-height:1.65}
       <h2 style="margin:0">Connecting over Tor</h2>
       <span style="font-size:9px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;background:rgba(99,72,255,0.15);color:var(--accent);border-radius:6px;padding:2px 7px">TOR</span>
     </div>
-    <div style="font-size:14px;line-height:1.5;color:var(--light);margin-bottom:8px">Aeolus.Onion connects through Tor, which is built into Aeolus. The first connection takes a little longer, usually 10–60 seconds.</div>
+    <div style="font-size:14px;line-height:1.5;color:var(--light);margin-bottom:8px">This node connects through Tor, which is built into Aeolus. The first connection takes a little longer, usually 10–60 seconds.</div>
     <div style="font-size:12px;line-height:1.5;color:var(--muted);margin-bottom:18px">Keep the app open while it connects. Syncing over Tor is also slower than a regular node. No extra app is needed.</div>
     <div style="display:flex;gap:10px">
       <button class="btn btn-s" style="flex:1" onclick="torNoteCancel()">Cancel</button>
@@ -757,7 +718,6 @@ textarea{resize:none;line-height:1.65}
     </div>
   </div>
 </div>
-
 <div class="so" id="sh-fiat">
   <div class="sh" style="position:relative;max-height:80vh;overflow-y:auto">
     <button class="shx" onclick="closeSheet('sh-fiat')">✕</button>
@@ -767,7 +727,6 @@ textarea{resize:none;line-height:1.65}
     <div id="fiat-list"></div>
   </div>
 </div>
-
 <div class="so" id="sh-book">
   <div class="sh" style="position:relative">
     <button class="shx" onclick="abClose()">✕</button>
@@ -794,7 +753,6 @@ textarea{resize:none;line-height:1.65}
     <button class="shx" onclick="closeSheet('sh-send')">✕</button>
     <div class="shdl"></div>
     <h2 style="margin-bottom:18px">Send</h2>
-
     <div class="label">Select Asset</div>
     <div style="display:flex;gap:8px;margin-bottom:20px;overflow-x:auto;scrollbar-width:none">
       <button class="pill active" onclick="selAsset('ZPH',this)">ZPH</button>
@@ -802,7 +760,6 @@ textarea{resize:none;line-height:1.65}
       <button class="pill" onclick="selAsset('ZRS',this)">ZRS</button>
       <button class="pill" onclick="selAsset('ZYS',this)">ZYS</button>
     </div>
-
     <div class="label">Recipient Address</div>
     <div style="position:relative;margin-bottom:16px">
       <input id="send-addr" type="text" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste or scan address..." style="padding-right:96px">
@@ -811,19 +768,16 @@ textarea{resize:none;line-height:1.65}
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3z"/><path d="M17 17h4"/><path d="M17 21v-4"/><path d="M21 17h-4"/></svg>
       </button>
     </div>
-
     <div class="label">Amount</div>
     <div style="position:relative;margin-bottom:6px">
       <input id="send-amt" type="number" inputmode="decimal" step="any" min="0" enterkeyhint="done" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="0.000000" oninput="amtClean(this);_sendMax=null" style="padding-right:64px">
       <button onclick="maxAmt()" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:var(--accent);color:#fff;border:none;border-radius:8px;padding:5px 10px;font-size:11px;font-weight:700;cursor:pointer;font-family:var(--font)">MAX</button>
     </div>
     <div style="font-size:12px;color:var(--muted);margin-bottom:20px" id="send-avail">Available: 0.000000</div>
-
     <button class="btn btn-c" id="send-btn" onclick="doSend()">Send →</button>
     <div id="send-status" style="margin-top:14px;font-size:13px;text-align:center;color:var(--muted);line-height:1.5"></div>
   </div>
 </div>
-
 <div id="send-confirm-modal" style="display:none;position:fixed;inset:0;background:rgba(8,11,20,0.97);z-index:310;flex-direction:column;align-items:center;justify-content:flex-start;padding:24px;overflow-y:auto">
   <div style="width:100%;max-width:340px;margin:auto 0;background:var(--card,#10142A);border:1px solid var(--border);border-radius:20px;padding:22px">
     <div id="sc-title" style="font-size:17px;font-weight:800;margin-bottom:4px">Confirm Send</div>
@@ -854,7 +808,6 @@ textarea{resize:none;line-height:1.65}
     <button onclick="closeSendConfirm()" style="width:100%;margin-top:10px;background:none;border:none;color:var(--muted);font-size:13px;padding:10px;cursor:pointer;font-family:var(--font)">Cancel</button>
   </div>
 </div>
-
 <div id="qr-scan-mask"><div class="hole"></div></div>
 <div id="qr-scanner-modal" style="display:none;position:fixed;inset:0;background:rgba(8,11,20,1);z-index:300;flex-direction:column;align-items:center;justify-content:center;gap:20px">
   <div style="text-align:center">
@@ -870,7 +823,6 @@ textarea{resize:none;line-height:1.65}
   </div>
   <button onclick="closeQrScanner()" style="background:var(--dim);border:1px solid var(--border2);color:var(--light);border-radius:14px;padding:13px 36px;font-family:var(--font);font-size:14px;font-weight:600;cursor:pointer">Cancel</button>
 </div>
-
 <div id="cam-perm-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:400;align-items:center;justify-content:center;backdrop-filter:blur(4px)">
   <div style="background:var(--bg0);border:1px solid var(--border);border-radius:24px;padding:28px 24px;max-width:300px;width:90%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,0.5)">
     <div style="width:56px;height:56px;margin:0 auto 16px;border-radius:50%;background:rgba(99,72,255,0.15);display:flex;align-items:center;justify-content:center">
@@ -893,7 +845,6 @@ textarea{resize:none;line-height:1.65}
     </div>
   </div>
 </div>
-
 <div class="so" id="sh-recv">
   <div class="sh" style="position:relative;width:100%;max-height:85vh;overflow-y:auto">
     <button class="shx" onclick="closeSheet('sh-recv')">✕</button>
@@ -915,7 +866,6 @@ textarea{resize:none;line-height:1.65}
     </div>
   </div>
 </div>
-
 <div class="so" id="sh-addrs">
   <div class="sh" style="position:relative;width:100%;max-height:85vh;overflow-y:auto">
     <button class="shx" onclick="closeSheet('sh-addrs')">✕</button>
@@ -924,7 +874,6 @@ textarea{resize:none;line-height:1.65}
     <div id="addr-list" style="display:flex;flex-direction:column;gap:8px"></div>
   </div>
 </div>
-
 <div class="page hidden" id="page-seed-pin">
   <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 28px;gap:28px;background:linear-gradient(160deg,var(--bg1) 0%,var(--bg0) 60%)">
     <button onclick="closeSeedPin()" style="position:absolute;top:52px;left:24px;background:none;border:none;color:var(--muted);font-size:22px;cursor:pointer;padding:4px 8px;line-height:1">‹</button>
@@ -945,7 +894,6 @@ textarea{resize:none;line-height:1.65}
     </div>
   </div>
 </div>
-
 <div class="page hidden" id="page-chg-pin">
   <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 28px;gap:24px;background:linear-gradient(160deg,var(--bg1) 0%,var(--bg0) 60%)">
     <button onclick="cpClose()" style="position:absolute;top:52px;left:24px;background:none;border:none;color:var(--muted);font-size:22px;cursor:pointer;padding:4px 8px;line-height:1">‹</button>
@@ -968,7 +916,6 @@ textarea{resize:none;line-height:1.65}
     </div>
   </div>
 </div>
-
 <div class="so" id="sh-seed">
   <div class="sh" style="position:relative">
     <button class="shx" onclick="closeSheet('sh-seed')">✕</button>
@@ -980,7 +927,6 @@ textarea{resize:none;line-height:1.65}
     <button class="btn btn-s" onclick="copySeed()">Copy Seed Phrase</button>
   </div>
 </div>
-
 <div id="wipe-confirm-modal" style="display:none;position:fixed;inset:0;background:rgba(8,11,20,1);z-index:400;align-items:center;justify-content:center">
   <div style="background:var(--card);border:1px solid var(--border);border-radius:20px;padding:28px 24px;max-width:300px;width:90%;text-align:center">
     <div style="width:52px;height:52px;margin:0 auto 16px;border-radius:50%;background:rgba(255,75,75,0.12);display:flex;align-items:center;justify-content:center">
@@ -994,15 +940,11 @@ textarea{resize:none;line-height:1.65}
     </div>
   </div>
 </div>
-
 <div id="toast"></div>
-
 <script src="zephyr-native.js"></script>
-
 <script>
 const SK = "zw_v8";
 const ATOMS = 1000000000000n;
-
 const STORAGE_KEYS = {
   local: [
     'zw_v8',
@@ -1022,8 +964,12 @@ const STORAGE_KEYS = {
     'zw_vk_enc',
     'zw_prices_cache',
     'zw_rates_cache',
+    'zw_pend_tot',
     'zw_hist_src',
     'zw_hist_legacy',
+    'zw_combines',
+    'zw_engine_v2',
+    'zw_upg_check',
     'zw_bio_pref_set',
     'zw_subaddrs',
     'zw_addrbook',
@@ -1051,17 +997,16 @@ const STORAGE_KEYS = {
     'zw_pin_locked_until'
   ]
 };
-
 let W = {
   wallet: null, pin: null,
-  nodeUrl: 'https://node.lateo.dev:443',
+  nodeUrl: 'https://node.lateo.dev:443', // default node: Lateo SSL (failover prefers HTTPS first)
   balances: { ZPH:0, ZSD:0, ZRS:0, ZYS:0 },
   lockedBals: { ZPH:0, ZSD:0, ZRS:0, ZYS:0 },
   prices:   { ZPH:0, ZSD:1.00, ZRS:0, ZYS:1.00 },
   transactions: [],
   scanHeight: 0
 };
-let sendAsset='ZPH', _sending=false, _locked=false, txFilter='all', pinBuf='', spBuf='', spFirst='', spPhase=0, curWallet=null, _seedRevealBuf='';
+let sendAsset='ZPH', _sending=false, _locked=false, pinBuf='', spBuf='', spFirst='', spPhase=0, curWallet=null, _seedRevealBuf='';
 let selectedNodeIdx=0, autoConnect=true;
 let toastT, _syncing=false;
 let _nextSyncTimer = null;
@@ -1073,8 +1018,7 @@ var _syncIntervalOptions = [
 ];
 var _syncIntervalIdx = 0;
 var _bgSyncEnabled = false;
-var _payAlertsOn = true;
-
+var _payAlertsOn = true;   // Payment Alerts (zw_pay_alerts: '0' = off). Only matters with Background Sync on.
 function cycleSyncInterval(){
   _syncIntervalIdx = (_syncIntervalIdx + 1) % _syncIntervalOptions.length;
   _syncIntervalMs = _syncIntervalOptions[_syncIntervalIdx].ms;
@@ -1096,7 +1040,6 @@ function loadSyncInterval(){
   _bgSyncEnabled = localStorage.getItem('zw_bg_sync2') === '1';
   _payAlertsOn = localStorage.getItem('zw_pay_alerts') !== '0';
   updateBgSyncUI();
-  try{ updateHistSrcUI(); }catch(e){}
 }
 var _bgSyncBusy = false;
 function _bgPlugin(){ var P = (typeof _zwPlugin === 'function') ? _zwPlugin() : null; return (P && typeof P.startBackgroundSync === 'function') ? P : null; }
@@ -1108,11 +1051,6 @@ async function toggleBgSync(){
     if(!W.wallet){ toast('Open your wallet first', 2500); return; }
     _bgSyncBusy = true;
     try{
-      if(!_histFromWallet()){
-        try{ localStorage.setItem(_HIST_LEGACY_KEY, JSON.stringify(W.transactions || [])); }catch(e){}
-        try{ localStorage.setItem(_HIST_SRC_KEY, 'wallet'); }catch(e){}
-        try{ updateHistSrcUI(); _rebuildHistoryFromWallet().then(function(ok){ if(ok){ save(); renderRecentTxs(); renderAllTxs(); } }).catch(function(){}); }catch(e){}
-      }
       try{ if(P.setPaymentAlerts) await P.setPaymentAlerts({ enabled: _payAlertsOn }); }catch(e){}
       await P.startBackgroundSync({ askBattery: true, fromNow: true });
       _bgSyncEnabled = true;
@@ -1171,7 +1109,6 @@ async function togglePayAlerts(){
     toast('Could not change payment alerts: ' + ((e && e.message) || 'error'), 3500);
   }finally{ _payAlertsBusy = false; }
 }
-
 var _debugLog = [];
 var _debugLogKey = 'zw_debug_log';
 var _sendSessionLog = [];
@@ -1182,7 +1119,6 @@ try{
   if(_ss && _ss.active){ _sendSessionActive = true; _sendSessionLog = _ss.log||[]; _sendSessionLog.push('--- APP REOPENED '+new Date().toISOString()+' ---'); }
 }catch(e){}
 try{ var _saved = JSON.parse(localStorage.getItem(_debugLogKey)||'[]'); if(Array.isArray(_saved)) _debugLog = _saved.slice(-300); }catch(e){}
-
 var AEOLUS_DEBUG = false;
 var _resetLogBuffer = function(){};
 function _truncTxid(id){
@@ -1231,7 +1167,7 @@ function _redactTxids(s){
   console.error = function(){ _oE.apply(console,arguments);   cap('ERR',  arguments); };
 })();
 function _buildDebugLog(){
-  var info='=== Aeolus Debug (Full) ===\n';
+  var info='=== Aeolus Wallet v1.3 Debug (Full) ===\n';
   info+='Time: '+new Date().toISOString()+'\n';
   info+='UA: '+navigator.userAgent.slice(0,150)+'\n';
   info+='Worker: '+(_useWorker?'YES':'NO')+'\n';
@@ -1252,7 +1188,7 @@ function _buildDebugLog(){
   }
   return info;
 }
-var AEOLUS_BUILD = 'rescan-13 (2026-11-26)';
+var AEOLUS_BUILD = 'v1.3 (2026-12-26, engine 0.9.5)';
 async function emailDebugLog(){
   var info = _buildDebugLog();
   var bgSection = '';
@@ -1280,7 +1216,6 @@ function copyDebugLog(full){
     toast('Copied '+_debugLog.length+' log entries + '+W.transactions.length+' txs — send to developer',4000);
   }catch(e){ toast('Copy failed',3000); }
 }
-
 function clearDebugLog(){
   _debugLog = [];
   _sendSessionLog = [];
@@ -1289,7 +1224,6 @@ function clearDebugLog(){
   try{ localStorage.removeItem(_debugLogKey); localStorage.removeItem(_sendSessionKey); }catch(e){}
   toast('Debug log cleared',1500);
 }
-
 function getEngine(){
   if(!window.__nativeReady) return Promise.reject(new Error('Wallet engine not loaded'));
   return window.__nativeReady();
@@ -1306,7 +1240,6 @@ async function restoreWallet(phrase){
   if(!window.__nativeKeys) throw new Error('Wallet engine not loaded');
   return _keys(await window.__nativeKeys.restore(String(phrase||'').trim()));
 }
-
 function fromAtoms(n){return Number((BigInt(n||0)*1000000n)/ATOMS)/1000000;}
 function toAtoms(amt){
   var str = (typeof amt === 'string') ? amt.trim() : Number(amt).toFixed(12);
@@ -1321,7 +1254,6 @@ function toAtoms(amt){
   var v = BigInt(digits);
   return neg ? -v : v;
 }
-
 (function(){
   try{
     var C = window.Capacitor;
@@ -1336,7 +1268,6 @@ function toAtoms(amt){
     };
   }catch(e){ console.error('SecureStorage bridge init failed'); }
 })();
-
 const SecStore = {
   _LEGACY: '_ss_',
   _native(){ return typeof window.SecureStorage !== 'undefined' && window.SecureStorage !== null; },
@@ -1393,10 +1324,8 @@ const SecStore = {
     return true;
   }
 };
-
 function save(){
   try{
-    // Never write the plaintext view key once an encrypted copy exists.
     var _vkEnc = false; try{ _vkEnc = localStorage.getItem('zw_vk_enc')==='1'; }catch(e){}
     const safeWallet = W.wallet ? {
       address:       W.wallet.address,
@@ -1436,7 +1365,6 @@ function save(){
     }
   }catch(e){}
 }
-
 var _SALT_KEY         = 'zw_pin_salt';
 var _ENC_MNEMONIC_KEY = 'zw_enc_mnemonic';
 var _ENC_VIEWKEY_KEY  = 'zw_enc_viewkey';
@@ -1444,7 +1372,6 @@ var _PEPPER_KEY       = 'zw_kdf_pepper';
 var _VK_KS_KEY        = 'zw_viewkey_ks';
 var _VK_ENC_MARK      = 'zw_vk_enc';
 var _pepperCache = null;
-
 async function getPepper(createIfMissing) {
   if (_pepperCache) return _pepperCache;
   try {
@@ -1461,7 +1388,6 @@ async function getPepper(createIfMissing) {
   _pepperCache = p;
   return p;
 }
-
 var KDF_ITER = 600000;
 var _V1_ITER = 200000;
 var _kdfCache = {};
@@ -1625,7 +1551,6 @@ async function verifyPin(pin) {
     return false;
   } catch(e) { return false; }
 }
-
 async function saveSecure(pin, walletObj) {
   pin = pin || W.pin;
   var wal = walletObj || W.wallet;
@@ -1643,43 +1568,9 @@ async function saveSecure(pin, walletObj) {
   await SecStore.set('zw_pin_hash', pinHash);
   try { localStorage.removeItem('zw_pin_hash'); } catch(e){}
 }
-
 var _MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function _numSafe(v){ var n=(typeof v==='number')?v:parseFloat(v); return (typeof n==='number'&&isFinite(n))?n:0; }
-var _FEE_ROW_MAX = 0.005;
 function _isTxHash(x){ return /^[0-9a-fA-F]{64}$/.test(x||''); }
-function _foldFeeRows(){
-  var txs = W.transactions || [], changed = false;
-  for(var i = txs.length - 1; i >= 0; i--){
-    var f = txs[i];
-    if(!f || f.type !== 'out' || f.confirmed === false || f.swapTo) continue;
-    if(!(f.amount > 0 && f.amount < _FEE_ROW_MAX)) continue;
-    var best = null;
-    var _fHasHash = _isTxHash(f.txid);
-    if(_fHasHash){
-      for(var k = 0; k < txs.length; k++){
-        var t = txs[k];
-        if(k !== i && t && t.type === 'out' && t.asset === f.asset && t.txid === f.txid && t.amount >= _FEE_ROW_MAX && !t._feeFolded){ best = t; break; }
-      }
-    }
-    for(var j = 0; !_fHasHash && !best && j < txs.length; j++){
-      var s = txs[j];
-      if(j === i || !s || s.type !== 'out' || s.asset !== f.asset || s._feeFolded) continue;
-      if(!(s.amount >= _FEE_ROW_MAX) || !_isTxHash(s.txid)) continue;
-      var dt = (f.timestamp || 0) - (s.timestamp || 0);
-      if(dt < 0 || dt > 3 * 3600) continue;
-      if(!best || (s.timestamp || 0) > (best.timestamp || 0)) best = s;
-    }
-    if(best){
-      if(!best._feeExact) best.fee = (best.fee || 0) + f.amount;
-      best._feeFolded = true;
-      txs.splice(i, 1); changed = true;
-      console.log('[HIST] folded fee '+f.amount.toFixed(6)+' '+f.asset+' into send '+String(best.txid).slice(0,8));
-    }
-  }
-  return changed;
-}
-
 function normTx(t){
   if(!t || typeof t!=='object') return null;
   var ty=String(t.type||'').toLowerCase();
@@ -1739,7 +1630,6 @@ function _markHistRebuilt(){
     }
   }catch(e){}
 }
-
 function load(){
   console.log('[BOOT] load() — UA='+navigator.userAgent.slice(0,80));
   try{
@@ -1752,7 +1642,6 @@ function load(){
     if(W.nodeUrl)   W.nodeUrl = fixNodeUrl(W.nodeUrl);
     if(!isBuiltinNode(W.nodeUrl)) W.nodeUrl = BUILTIN_NODES[0].url;
     if(d.transactions) W.transactions = normTxList(d.transactions);
-    try{ _foldFeeRows(); }catch(e){}
     try{ var _pr = _pruneOrphanedPending(W.transactions, 20 * 60); if(_pr.changed) W.transactions = _pr.txs; }catch(e){}
     if(d.balances)     W.balances = {...W.balances, ...d.balances};
     if(d.lockedBals)   W.lockedBals = {...W.lockedBals, ...d.lockedBals};
@@ -1768,7 +1657,6 @@ function load(){
   }catch(e){ console.error('[BOOT] load() error:', e.message); }
   _restoreTxBackup();
 }
-
 async function unlockWithPin(pin) {
   try {
     var ok = await verifyPin(pin);
@@ -1793,9 +1681,7 @@ async function unlockWithPin(pin) {
     return true;
   } catch(e) { console.error('unlockWithPin:', e); return false; }
 }
-
 var _wasmReady = false;
-
 function boot(){
   load();
   if(_pinAttempts >= _WIPE_AT && W.wallet){
@@ -1808,7 +1694,6 @@ function boot(){
   try{ var _qm=document.getElementById('qr-scanner-modal'); if(_qm) _qm.style.display='none'; }catch(e){}
   try{ var _cp=document.getElementById('cam-perm-modal'); if(_cp) _cp.style.display='none'; }catch(e){}
   setTimeout(function(){ try{ loadJsQR(function(){ console.log('[QR] jsQR preloaded'); }); }catch(e){} }, 1200);
-
   try{
     if(window.Android && Android.isBiometricAvailable && Android.isBiometricAvailable()){
       if(!localStorage.getItem('zw_bio_pref_set')){
@@ -1817,7 +1702,6 @@ function boot(){
       }
     }
   }catch(e){}
-
   if(W.wallet && W._hasPinSet){
     _locked = true;
     goPage('page-pin'); initPinLockUI(); setTimeout(initPinPageBio, 300);
@@ -1830,7 +1714,6 @@ function boot(){
     var skel = document.getElementById('skeleton-home');
     if(skel) skel.style.display = 'block';
   }
-
   getEngine().then(function(){
     _wasmReady = true;
     console.log('[BOOT] Native engine ready');
@@ -1843,10 +1726,8 @@ function boot(){
   }).catch(function(e){
     console.error('[BOOT] Native engine failed:', e.message);
   });
-
   loadEngine().catch(function(e){ console.warn('[BOOT] engine preload:', e.message); });
 }
-
 function onPinUnlocked(){
   hideLoad();
   var skel = document.getElementById('skeleton-home');
@@ -1854,7 +1735,6 @@ function onPinUnlocked(){
   enterApp();
   setTimeout(syncNow, 800);
 }
-
 var _NAV_PAGES=new Set(['page-home','page-history','page-settings','page-node','page-swap']);
 function goPage(id){
   if(_locked && id !== 'page-pin') return;
@@ -1877,7 +1757,6 @@ function navTo(tab){
   try{ _navSync('page-'+tab); }catch(e){}
 }
 let _priceTimer = null;
-
 async function fetchPrices(){
   try {
     var cached = localStorage.getItem('zw_prices_cache');
@@ -1891,7 +1770,6 @@ async function fetchPrices(){
       }
     }
   } catch(e){}
-
   var urls = [fixNodeUrl(W.nodeUrl || BUILTIN_NODES[0].url)];
   BUILTIN_NODES.forEach(function(n){ if(!n.tor && urls.indexOf(n.url) < 0) urls.push(n.url); });
   var lastErr = '';
@@ -1916,7 +1794,6 @@ async function fetchPrices(){
   console.warn('fetchPrices failed on every node: ' + lastErr);
 }
 function startPriceRefresh(){ fetchPrices(); clearInterval(_priceTimer); _priceTimer=setInterval(fetchPrices,5*60*1000); }
-
 function enterApp(){
   goPage('page-home');
   _ensureBgService();
@@ -1948,9 +1825,8 @@ function enterApp(){
       doBlockchainSync().finally(stopSyncUI);
       return;
     }
-
     var _fullRescanPending = false; try{ _fullRescanPending = localStorage.getItem('zw_full_rescan_pending')==='1'; }catch(e){}
-    if(W.scanHeight === 0 && !window._intentionalRescan && !W._importFullRescan && !_fullRescanPending) {
+    if(W.scanHeight === 0 && !(W.wallet && W.wallet.restoreHeight > 0) && !window._intentionalRescan && !W._importFullRescan && !_fullRescanPending) {
       setNet('sync', 'Fetching chain tip...');
       nativePost(fixNodeUrl(W.nodeUrl||'https://node.lateo.dev:443')+'/json_rpc',
         {jsonrpc:'2.0',id:'0',method:'get_info'}
@@ -1970,7 +1846,6 @@ function enterApp(){
   };
   setTimeout(_kickSync, 1200);
 }
-
 var _fixTsRan = false;
 async function fixTxTimestamps(){
   if(_fixTsRan || !W.transactions.length) return;
@@ -2003,7 +1878,6 @@ function closeSheet(id){
   }
 }
 function setText(id,v){const e=document.getElementById(id);if(e)e.textContent=v;}
-
 var _preGen = null;
 function startPreGen(){
   if(_preGen || W.wallet) return;
@@ -2034,7 +1908,6 @@ async function fetchNewWalletTip(){
   }
   return 0;
 }
-
 async function goCreate(){
   goPage('page-create');curWallet=null;
   const btn=document.getElementById('btn-next');
@@ -2083,7 +1956,6 @@ function copySeed(){
     try{ if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText('').catch(function(){}); }catch(e){}
   }, 60000);
 }
-
 function isWeakPin(v){
   v = String(v || '');
   if(!/^\d+$/.test(v) || v.length < 6) return true;
@@ -2092,8 +1964,7 @@ function isWeakPin(v){
   if(/^(\d{2,4})\1+$/.test(v)) return true;
   return false;
 }
-
-var _setupMode = 'pin6';
+var _setupMode = 'pin6'; // 'pin6' | 'pin8' (numeric only)
 function _modeLen(m){ return m==='pin8' ? 8 : 6; }
 function _showDots(prefix, L){ for(var i=0;i<8;i++){ var x=document.getElementById(prefix+i); if(x) x.style.display = i<L ? '' : 'none'; } }
 function goSetupPin(){
@@ -2177,7 +2048,6 @@ async function finishPinSetup(secret, mode){
   toast(isImport ? importMsg : 'Wallet created! ✓');
   setTimeout(syncNow, 800);
 }
-
 let _importSyncOpt = 0;
 function selectSyncOpt(opt, btn) {
   _importSyncOpt = opt;
@@ -2185,7 +2055,6 @@ function selectSyncOpt(opt, btn) {
   btn.classList.add('active');
   document.getElementById('restore-height-wrap').style.display = opt === 1 ? 'block' : 'none';
 }
-
 async function doImportSeed(){
   const phrase = document.getElementById('imp-seed').value.trim();
   const st = document.getElementById('imp-seed-status');
@@ -2194,13 +2063,11 @@ async function doImportSeed(){
     st.textContent = '❌ Need a 25-word Zephyr seed phrase';
     st.style.color = 'var(--coral)'; return;
   }
-
   let restoreHeight = 0;
   if(_importSyncOpt === 1){
     const h = parseInt(document.getElementById('imp-restore-height').value || '0');
     restoreHeight = (!isNaN(h) && h > 0) ? h : 0;
   }
-
   st.textContent = 'Restoring wallet keys...';
   st.style.color = 'var(--muted)';
   showLoad('Restoring wallet from seed...');
@@ -2217,7 +2084,6 @@ async function doImportSeed(){
     st.style.color = 'var(--coral)';
   }
 }
-
 var _ATT_KEY  = 'zw_pin_attempts';
 var _LOCK_KEY = 'zw_pin_locked_until';
 var _WIPE_AT  = 10;
@@ -2253,7 +2119,6 @@ async function _loadLockout(){
   }
 }
 var _pinLockCountdown = null;
-
 function isPinLocked(){
   if(_lockoutReadFailed) return true;
   return Date.now() < _pinLockedUntil;
@@ -2269,7 +2134,6 @@ async function _persistLockout(){
     }catch(e){}
   }
 }
-// Persist the attempt before verifying, so force-stopping the app gives no free guesses.
 async function _beginPinAttempt(){
   _pinAttempts++;
   var lockMs = _lockDelayFor(_pinAttempts);
@@ -2289,11 +2153,9 @@ async function _clearLockout(){
   if(_pinLockCountdown){ clearInterval(_pinLockCountdown); _pinLockCountdown = null; }
   setPinKeypadEnabled(true);
 }
-
 function _pinMode(){ return localStorage.getItem('zw_pin_mode')==='pin8' ? 'pin8' : 'pin'; }
 function _pinLen(){ return _pinMode()==='pin8' ? 8 : 6; }
 function _authNoun(){ return 'PIN'; }
-
 function _fmtWait(ms){
   var s = Math.ceil(ms/1000);
   if(s < 120) return s+'s';
@@ -2301,11 +2163,9 @@ function _fmtWait(ms){
   if(m < 120) return m+' min';
   return Math.ceil(m/60)+' hr';
 }
-
 function setPinKeypadEnabled(enabled){
   document.querySelectorAll('#page-pin .pk, #page-seed-pin .pk, #page-chg-pin .pk').forEach(function(k){ k.disabled = !enabled; k.style.opacity = enabled ? '1' : '0.35'; });
 }
-
 function registerFailedAttempt(){
   if(_pinAttempts >= _WIPE_AT){
     console.warn('[LOCKOUT] attempt '+_pinAttempts+' — WIPING WALLET');
@@ -2316,7 +2176,6 @@ function registerFailedAttempt(){
   var lockMs = _lockDelayFor(_pinAttempts);
   return lockMs ? 'locked' : (_WIPE_AT - _pinAttempts);
 }
-
 function startPinLockCountdown(){
   setPinKeypadEnabled(false);
   if(_pinLockCountdown){ clearInterval(_pinLockCountdown); _pinLockCountdown = null; }
@@ -2345,7 +2204,6 @@ function startPinLockCountdown(){
   tick();
   _pinLockCountdown = setInterval(tick, 1000);
 }
-
 function _pinFailFeedback(prefix, dotsId, labelId, clearBuf){
   for(let i=0;i<8;i++){const x=document.getElementById(prefix+i);if(x)x.className='pd err';}
   var res = registerFailedAttempt();
@@ -2357,7 +2215,6 @@ function _pinFailFeedback(prefix, dotsId, labelId, clearBuf){
     setText(labelId,'Wrong '+_authNoun()+' — '+left+' attempt'+(left===1?'':'s')+' left'+(left<=3?' before wipe':''));
   }, 800);
 }
-
 function initPinLockUI(){
   var kp = document.getElementById('pin-keypad'), dots = document.getElementById('pindots');
   if(kp) kp.style.display=''; if(dots) dots.style.display='';
@@ -2367,7 +2224,6 @@ function initPinLockUI(){
   updDots('pindots','pd','');
   if(isPinLocked()) startPinLockCountdown(); else setPinKeypadEnabled(true);
 }
-
 function pp(d){
   if(isPinLocked()) return;
   var L = _pinLen();
@@ -2390,7 +2246,6 @@ function pp(d){
   }
 }
 function ppd(){if(isPinLocked())return;if(pinBuf.length>0){pinBuf=pinBuf.slice(0,-1);updDots('pindots','pd',pinBuf);}}
-
 function bioAvailable(){
   try{ return !!(window.Android && Android.isBiometricAvailable && Android.isBiometricAvailable()); }
   catch(e){ return false; }
@@ -2399,7 +2254,6 @@ function bioEnabled(){
   try{ return !!(window.Android && Android.isBiometricEnabled && Android.isBiometricEnabled()); }
   catch(e){ return false; }
 }
-
 function toggleBio(){
   try{
     var en = bioEnabled();
@@ -2447,10 +2301,14 @@ window._onBioResult = function(ok){
   }
   else{ setText('pinlabel','Try again or enter '+_authNoun()); }
 };
+function _needsPinUnlock(){
+  try{ return !!(window.Android && Android.needsPinUnlock && Android.needsPinUnlock()); }
+  catch(e){ return false; }
+}
 var _bioAttemptedThisLock = false;
 function tryBiometric(){
   try{
-    if(!bioAvailable()) return;
+    if(!bioAvailable() || _needsPinUnlock()) return;
     if(_bioAttemptedThisLock) return;
     _bioAttemptedThisLock = true;
     _sendBioCb = null; _sendBioMode = false;
@@ -2461,12 +2319,17 @@ function initPinPageBio(){
   try{
     var btn = document.getElementById('bio-btn');
     if(!bioAvailable() || !bioEnabled()){ if(btn) btn.style.visibility='hidden'; return; }
+    if(_needsPinUnlock()){
+      if(btn) btn.style.visibility='hidden';
+      setText('pinlabel','Enter your '+_authNoun()+' to finish the update');
+      toast('Fingerprint works again after this one unlock', 5000);
+      return;
+    }
     if(btn) btn.style.visibility='visible';
     setTimeout(tryBiometric, 150);
   }catch(e){}
 }
 function updDots(cid,pre,buf){for(let i=0;i<8;i++){const x=document.getElementById(pre+i);if(x)x.className='pd'+(i<buf.length?' on':'');}}
-
 function updHome(){
   if(!W.wallet)return;
   const addr=W.wallet.address||'—';
@@ -2572,7 +2435,6 @@ function selectFiat(code){
     toast('Showing amounts in USD');
   }
 }
-
 var _totZeph = 0, _totSwiped = false;
 function _renderTotCard(){
   var hide = _balHidden(), MASK = '••••••';
@@ -2580,7 +2442,6 @@ function _renderTotCard(){
   setText('total-bal', hide ? MASK : fmtFiat(_totZeph));
   setTimeout(_fitHome, 0);
 }
-
 var _HIDE_KEY = 'zw_hide_bal';
 function _balHidden(){ return localStorage.getItem(_HIDE_KEY) === '1'; }
 function toggleHideBal(){
@@ -2588,14 +2449,14 @@ function toggleHideBal(){
   updBals(); try{ _updSendAvail(); }catch(e){} try{ renderRecentTxs(); renderAllTxs(); }catch(e){}
   toast(_balHidden() ? 'Balances hidden — tap again to show' : 'Balances shown');
 }
-
 var _PSW_KEY = 'zw_pend_swaps';
 function _pendSwaps(){ try{ var a = JSON.parse(localStorage.getItem(_PSW_KEY) || '[]'); return Array.isArray(a) ? a : []; }catch(e){ return []; } }
 function _savePendSwaps(a){ try{ if(a && a.length) localStorage.setItem(_PSW_KEY, JSON.stringify(a)); else localStorage.removeItem(_PSW_KEY); }catch(e){} }
 function _addPendSwap(hash, from, to, outAmt, inAmt){
   var a = _pendSwaps();
-  a.push({ h: hash || '', f: from, t: to, o: _numSafe(outAmt), i: _numSafe(inAmt), ts: Date.now() });
+  a.push({ h: hash || '', f: from, t: to, o: _numSafe(outAmt), i: _numSafe(inAmt), b: _nativeTot(to), ts: Date.now() });
   _savePendSwaps(a);
+  try{ updBals(); }catch(e){}
 }
 function _prunePendSwaps(){
   var a = _pendSwaps(); if(!a.length) return a;
@@ -2608,29 +2469,43 @@ function _prunePendSwaps(){
   if(keep.length !== a.length) _savePendSwaps(keep);
   return keep;
 }
+function _nativeTot(k){ return _numSafe(W.balances && W.balances[k]) + _numSafe(W.lockedBals && W.lockedBals[k]); }
+var _PTOT_KEY = 'zw_pend_tot';
+function _pendTots(){ try{ var o = JSON.parse(localStorage.getItem(_PTOT_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; }catch(e){ return {}; } }
+function _setPendTot(k, tot){
+  var o = _pendTots(); if(tot == null) delete o[k]; else o[k] = {tot: Math.max(0, tot), ts: Date.now()};
+  try{ localStorage.setItem(_PTOT_KEY, JSON.stringify(o)); }catch(e){}
+}
+function _owned(k){
+  var un = _numSafe(W.balances && W.balances[k]), tot = _nativeTot(k), nat = tot, p = _pendTots()[k], arr = 0;
+  if(p && Date.now() - p.ts < 40*60*1000 && (W.transactions || []).some(function(t){ return t && t.type === 'out' && t.asset === k && t.confirmed === false && !t.failed; })) tot = Math.max(tot, _numSafe(p.tot));
+  _prunePendSwaps().forEach(function(x){
+    var i = _numSafe(x.i); if(x.t !== k || !(i > 0)) return;
+    if(nat < (x.b != null ? _numSafe(x.b) + 0.8*i : 0.8*i)) arr += i;
+  });
+  return {tot: tot, lock: Math.max(0, tot - un), arr: arr};
+}
+var _LOCK_SVG = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+function _shortAmt(v){ return v >= 0.01 ? v.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}) : v.toFixed(6); }
 function updBals(){
   const b = W.balances || {}, p = W.prices || {}, lk = W.lockedBals || {};
   const num = v => { const n = Number(v); return isFinite(n) ? n : 0; };
   const hide = _balHidden(), MASK = '••••••';
   const fmtUsd = (bal, price) => hide ? MASK : fmtFiat(price > 0 ? bal*price : 0);
-
-  const tot = (num(b.ZPH)*num(p.ZPH)) + (num(b.ZSD)*num(p.ZSD)) + (num(b.ZRS)*num(p.ZRS)) + (num(b.ZYS)*num(p.ZYS));
+  let tot = 0;
+  ['ZPH','ZSD','ZRS','ZYS'].forEach(function(k){
+    const o = _owned(k), own = o.tot + o.arr, id = k.toLowerCase();
+    tot += own * num(p[k]);
+    setText('b-' + id, hide ? MASK : own.toFixed(6));
+    setText('u-' + id, fmtUsd(own, num(p[k])));
+    const el = document.getElementById('lk-' + id); if(!el) return;
+    const parts = [];
+    if(o.lock > 0.000001) parts.push(hide ? 'locked' : _shortAmt(o.lock) + ' locked');
+    if(o.arr > 0.000001) parts.push(hide ? 'arriving' : _shortAmt(o.arr) + ' arriving');
+    el.classList.toggle('on', parts.length > 0);
+    el.innerHTML = parts.length ? _LOCK_SVG + '<span>' + parts.join(' · ') + '</span>' : '';
+  });
   _totZeph = tot; _renderTotCard();
-
-  setText('b-zph', hide ? MASK : num(b.ZPH).toFixed(6)); setText('b-zsd', hide ? MASK : num(b.ZSD).toFixed(6));
-  setText('b-zrs', hide ? MASK : num(b.ZRS).toFixed(6)); setText('b-zys', hide ? MASK : num(b.ZYS).toFixed(6));
-
-  var pOut = {}, pIn = {};
-  try{ _prunePendSwaps().forEach(function(s){ pOut[s.f] = (pOut[s.f] || 0) + num(s.o); pIn[s.t] = (pIn[s.t] || 0) + num(s.i); }); }catch(e){}
-  var lkZPH = Math.max(0, num(lk.ZPH) - num(pOut.ZPH)), lkZSD = Math.max(0, num(lk.ZSD) - num(pOut.ZSD)),
-      lkZRS = Math.max(0, num(lk.ZRS) - num(pOut.ZRS)), lkZYS = Math.max(0, num(lk.ZYS) - num(pOut.ZYS));
-  const lkS = (v, inc) => ((!hide && v > 0.000001) ? ' · 🔒'+v.toFixed(4) : '')
-    + (num(inc) > 0.000001 ? (hide ? ' · ⏳ incoming' : ' · ⏳ +'+num(inc).toFixed(4)+' incoming') : '');
-  setText('u-zph', fmtUsd(num(b.ZPH),num(p.ZPH)) + lkS(lkZPH, pIn.ZPH));
-  setText('u-zsd', fmtUsd(num(b.ZSD),num(p.ZSD)) + lkS(lkZSD, pIn.ZSD));
-  setText('u-zrs', fmtUsd(num(b.ZRS),num(p.ZRS)) + lkS(lkZRS, pIn.ZRS));
-  setText('u-zys', fmtUsd(num(b.ZYS),num(p.ZYS)) + lkS(lkZYS, pIn.ZYS));
-
   try{
     if(window.Android){
       Android.updateBalances(
@@ -2739,13 +2614,13 @@ function buildQR(){
     c.innerHTML = '<div style="padding:8px;word-break:break-all;font-family:var(--mono);font-size:10px;color:#333;text-align:center;line-height:1.4">' + htmlEsc(curRecvAddr()) + '</div>';
   }
 }
-
 const BUILTIN_NODES = [
-  {name:'Lateo SSL',         url:'https://node.lateo.dev:443'},
+  {name:'Lateo SSL',         url:'https://node.lateo.dev:443'},          // default
   {name:'Lateo HTTP',        url:'http://node.lateo.dev:80'},
   {name:'Zephyr Protocol',   url:'http://remote-node.zephyrprotocol.com:17767', alt:'https://remote-node.zephyrprotocol.com:17767'},
   {name:'HashVault',         url:'http://nodes.hashvault.pro:17767',            alt:'https://nodes.hashvault.pro:17767'},
-  {name:'Aeolus.Onion',      url:'http://aeolusapp73rry66dbykwbigrkxtreexlqckguc3n5ityz2znnrrlqyd.onion:17767', tor:true},
+  {name:'Aeolus.Onion',      url:'http://aeolusapp73rry66dbykwbigrkxtreexlqckguc3n5ityz2znnrrlqyd.onion:17767', tor:true},   // Tor hidden service
+  {name:'Zephyr RPC.Onion',  url:'http://rpczephyrj4jgtume264l4r5unjgwwoa3oev73vcmy5rczkniqrn7gad.onion', tor:true},   // Tor hidden service, port 80
 ];
 function isBuiltinNode(url){
   return BUILTIN_NODES.some(function(n){ return n.url===url || n.alt===url; });
@@ -2770,14 +2645,12 @@ function torNoteContinue(){
   if(p) selectAndSaveNode(p.url, p.idx);
 }
 function torNoteCancel(){ _torPending = null; closeSheet('sh-tor'); }
-
 function updNodePage(){
   getAllNodes().forEach((n,i)=>{
     const card=document.getElementById('nc-'+i);
     if(card)card.style.borderColor=i===selectedNodeIdx?'var(--accent)':'var(--border)';
   });
 }
-
 function fixNodeUrl(url) {
   if (!url) return 'https://node.lateo.dev:443';
   url = url.trim();
@@ -2790,28 +2663,11 @@ function fixNodeUrl(url) {
   if (!url.startsWith('https://')) return 'https://' + url;
   return url;
 }
-
 function nativePost(url, body) {
   var _np = window.__nativePost && window.__nativePost(url, body);
   if (_np) return _np;
-  return new Promise(function(resolve, reject) {
-    var xhr = new XMLHttpRequest();
-    xhr.open('POST', url, true);
-    xhr.timeout = 12000;
-    xhr.onload = function() {
-      var text = xhr.responseText || '';
-      if (!text || text.trim().length === 0) {
-        reject(new Error('Empty response from node — try a different node')); return;
-      }
-      try { resolve(JSON.parse(text)); }
-      catch(e) { reject(new Error('Node returned non-JSON: ' + text.slice(0,80).replace(/\n/g,' '))); }
-    };
-    xhr.onerror   = function() { reject(new Error('Network error — check connection or node URL')); };
-    xhr.ontimeout = function() { reject(new Error('Node timed out — try a different node')); };
-    xhr.send(JSON.stringify(body));
-  });
+  return Promise.reject(new Error('wallet plugin not available'));
 }
-
 async function pingOne(url){
   if(isOnionUrl(url)){
     var st=document.getElementById('node-test');
@@ -2888,7 +2744,6 @@ async function autoPickBestNode(){
     selectedNodeIdx=online[0].i;W.nodeUrl=online[0].url;_connectedDaemonUrl='';_daemonUnsynced=false;save();updNodePage();
     const h=(online[0].height||0).toLocaleString();
     setNet('ok','Block '+h);
-
     updSyncCard('ok','Connected · Block '+h+' · '+nodes[selectedNodeIdx].name+' · '+online[0].ms+'ms',100);
     toast('Connected to '+nodes[selectedNodeIdx].name);
   }else{
@@ -2912,7 +2767,6 @@ async function selectAndSaveNode(url, idx) {
   var dot  = document.getElementById('dot-' + idx);
   var ping = document.getElementById('ping-' + idx);
   if (dot) dot.className = 'nd nsync';
-
   var result = await pingNode(url);
   if (_myGen !== _syncGen) return;
   if (result.ok) {
@@ -2956,12 +2810,10 @@ async function pingAllNodes(){
   if(st){ st.textContent=ok+' of '+nodes.length+' nodes online'; st.style.color=ok?'var(--green)':'var(--coral)'; }
 }
 function testNode(){pingAllNodes();}
-
 document.addEventListener('DOMContentLoaded',function(){
   updNodePage();
 });
-
-let _netState = 'sync', _netMsg = 'Connecting...', _netBlocks = '— / —';
+let _netState = 'sync', _netMsg = 'Connecting...';
 var _daemonUnsynced = false;
 var _syncCurN = 0, _syncTipN = 0;
 function setSyncBlocks(cur, tip){
@@ -2969,16 +2821,13 @@ function setSyncBlocks(cur, tip){
   var txt = _syncCurN.toLocaleString() + ' / ' + (_syncTipN > 0 ? _syncTipN.toLocaleString() : '-');
   setText('sync-blocks', txt); setText('syncinfo', txt);
 }
-
 function setNet(s, msg){
   if(_daemonUnsynced && s === 'ok'){ s = 'warn'; msg = 'Node syncing…'; }
   if(!_daemonUnsynced && s !== 'ok' && s !== 'err' && s !== 'warn' && _syncTipN > 0 && (_syncTipN - _syncCurN) <= 2){ s = 'ok'; msg = 'Synced'; }
   _netState = s; _netMsg = msg;
-
   var dotClass = 'nd ' + (s === 'ok' ? 'nok' : s === 'err' ? 'nerr' : 'nsync');
   var d = document.getElementById('netdot');
   if(d) d.className = dotClass;
-
   try{
     if(window.Android){
       var blocksEl = document.getElementById('sync-blocks');
@@ -2986,22 +2835,18 @@ function setNet(s, msg){
       Android.updateSyncStatus(blocks, s === 'ok');
     }
   }catch(e){}
-
   setText('nettxt', msg);
   var sd = document.getElementById('sync-dot');
   var st = document.getElementById('sync-status-text');
   if(sd) sd.className = dotClass;
   if(st) st.textContent = msg;
-
   updatePillText();
 }
-
 function updatePillText(){
   const blocks = document.getElementById('sync-blocks');
   const blocksVal = blocks ? blocks.textContent : '— / —';
   const pill = document.getElementById('net-status-text');
   if(!pill) return;
-
   if(_netState === 'ok'){
     pill.style.color = 'var(--green)';
     pill.textContent = 'Synced · ' + blocksVal;
@@ -3016,22 +2861,18 @@ function updatePillText(){
     pill.textContent = 'Syncing · ' + blocksVal;
   }
 }
-
 function toggleNetStatus(){
   const pill = document.getElementById('net-status-pill');
   if(!pill) return;
   updatePillText();
   pill.classList.toggle('open');
-
   const syncBtn = document.getElementById('sync-btn');
   if(syncBtn) syncBtn.style.display = 'flex';
 }
-
 function closeNetStatus(){
   const pill = document.getElementById('net-status-pill');
   if(pill) pill.classList.remove('open');
 }
-
 function updSyncCard(status, detail, pct) {
   const bar=document.getElementById('sync-bar');
   const det=document.getElementById('sync-detail');
@@ -3043,7 +2884,6 @@ function updSyncCard(status, detail, pct) {
     bar.style.background=pct>=100?'var(--green)':'var(--accent)';
   }
 }
-
 async function daemonRpc(method, params) {
   params = params || {};
   if (!W.nodeUrl) throw new Error('No node configured — go to Settings → Node');
@@ -3053,17 +2893,20 @@ async function daemonRpc(method, params) {
   if (d.error) throw new Error(d.error.message || JSON.stringify(d.error));
   return d.result;
 }
-
 let _syncAbort = false;
 var _syncGen = 0;
 var _activeSyncPromise = null;
 var _activeSyncGen = -1;
 var _syncFailCount = 0;
 var _MAX_SYNC_RETRIES = 5;
-
 function _formatWalletError(rawMsg){
   var msg = String(rawMsg || 'Operation failed');
   var low = msg.toLowerCase();
+  if(low.includes('would be too big') || low.includes('cannot split conversion'))
+    return 'Too many small coins for one transaction. Tap Combine Coins on the Swap page, wait about 20 minutes, then try again. Or use a smaller amount.';
+  if(low.includes('sweep needs more than')) return 'Too many small coins to combine in one go';
+  if(low.includes('does not cover the fee')) return 'These coins are worth less than the network fee to combine them';
+  if(low.includes('request timed out') || low.includes('daemon i/o error')) return 'The node took too long to answer. Try again, or pick another node in Settings.';
   if(low.includes('wallet is closed')) return 'Wallet was closed — reopen or retry sync';
   if(low.includes('reserve ratio not satisfied')) return 'Conversion temporarily unavailable: Zephyr reserve ratio rule is not currently satisfied';
   if(low.includes('at most 4 decimal places')) return 'Conversions support at most 4 decimal places — lower precision and try again';
@@ -3073,7 +2916,6 @@ function _formatWalletError(rawMsg){
   if(low.includes('non-json') || low.includes('empty response')) return 'Node returned bad response — try another node';
   return msg;
 }
-
 var _engineLoadPromise = null;
 function loadEngine(){
   if(_useWorker) return Promise.resolve();
@@ -3089,13 +2931,32 @@ function loadEngine(){
   }).finally(function(){ _engineLoadPromise = null; });
   return _engineLoadPromise;
 }
-
 var _walletOpen = false;
-var _listenerRegistered = false;
 var _connectedDaemonUrl = '';
-var _outputHeights = new Set();
-var _outputTxids = {};
-
+function _upgradeStart(birthday){
+  try{
+    if(localStorage.getItem('zw_engine_v2') || !_needsPinUnlock()) return null;
+    var rows = (W.transactions || []).filter(function(t){ return t && t.confirmed !== false && !t.failed; });
+    if(!rows.length || rows.some(function(t){ return !(Number(t.height) > 0); })) return null;
+    var first = Math.min.apply(null, rows.map(function(t){ return Number(t.height); })), start = first - 1000;
+    if(start <= birthday || first > W.scanHeight) return null;
+    var bal = {};
+    ['ZPH','ZSD','ZRS','ZYS'].forEach(function(k){ bal[k] = (Number(W.balances[k]) || 0) + _lockedOf(k); });
+    return {start:start, from:birthday, tip:W.scanHeight, bal:bal};
+  }catch(e){ return null; }
+}
+function _upgradeCheck(){
+  var u; try{ u = JSON.parse(localStorage.getItem('zw_upg_check') || 'null'); }catch(e){}
+  if(!u) return;
+  try{ localStorage.removeItem('zw_upg_check'); }catch(e){}
+  var short = Object.keys(u.bal || {}).filter(function(k){
+    var spent = (W.transactions || []).reduce(function(a, t){
+      return a + (t.type === 'out' && t.asset === k && !t.failed && (!t.height || t.height > u.tip - 30) ? (Number(t.amount) || 0) + (Number(t.fee) || 0) : 0); }, 0);
+    return (Number(W.balances[k]) || 0) + _lockedOf(k) + spent + 0.001 < u.bal[k];
+  });
+  console.log('[UPGRADE] scanned from ' + u.start + ': ' + (short.length ? 'less ' + short.join() + ' than before, scanning from ' + u.from : 'balances match'));
+  if(short.length) setTimeout(function(){ if(!_locked) _nativeRescan(u.from, 'block ' + u.from); }, 1500);
+}
 async function openFullWallet() {
   if(_useWorker && _walletOpen){
     console.log('[WORKER] Reusing worker wallet, scanHeight='+W.scanHeight);
@@ -3104,8 +2965,7 @@ async function openFullWallet() {
   {
     await loadEngine();
     var birthday = (W.wallet && W.wallet.restoreHeight > 0) ? W.wallet.restoreHeight : 0;
-    // Open from the birthday, not scanHeight: skipped outputs cause "not enough money" on send.
-    var restoreH = birthday;
+    var restoreH = birthday, _up = null;
     window._intentionalRescan = false;
     if((!W.wallet.mnemonic || W.wallet.mnemonic.trim().split(' ').length < 25) && W.pin){
       console.log('[WORKER] Mnemonic missing/short — attempting decryption. W.pin=SET encKey='+!!localStorage.getItem(_ENC_MNEMONIC_KEY));
@@ -3124,7 +2984,7 @@ async function openFullWallet() {
             console.log('[WORKER] Mnemonic recovered via curWallet');
           }
           if(!W.wallet.mnemonic || W.wallet.mnemonic.trim().split(' ').length < 25){
-            console.error('[WORKER] ALL mnemonic recovery attempts failed. encKey='+!!localStorage.getItem(_ENC_MNEMONIC_KEY)+' SecStore tried. Wallet will open VIEW-ONLY.');
+            console.error('[WORKER] ALL mnemonic recovery attempts failed. encKey='+!!localStorage.getItem(_ENC_MNEMONIC_KEY)+' SecStore tried.');
           }
         }
       }catch(e){ console.error('[WORKER] decryptMnemonic threw:', e.message); }
@@ -3133,119 +2993,51 @@ async function openFullWallet() {
     }
     var _cfg = {};
     if(W.wallet.mnemonic && W.wallet.mnemonic.trim().split(' ').length >= 25){
-      _cfg = {path:'',password:'',networkType:0,mnemonic:W.wallet.mnemonic.trim(),restoreHeight:restoreH,server:{uri:fixNodeUrl(W.nodeUrl||'https://node.lateo.dev:443')}};
+      _up = _upgradeStart(birthday);
+      if(_up){ restoreH = _up.start; console.log('[UPGRADE] first payment known: scanning from block ' + restoreH + ' instead of ' + birthday); }
+      _cfg = {mnemonic:W.wallet.mnemonic.trim(),restoreHeight:restoreH,server:{uri:fixNodeUrl(W.nodeUrl||'https://node.lateo.dev:443')}};
       console.log('[WORKER] Spend wallet from mnemonic, restoreH='+restoreH+' mnemonicWords='+W.wallet.mnemonic.trim().split(' ').length);
     } else {
-      console.warn('[WORKER] View-only fallback — mnemonic missing. W.pin='+(W.pin?'SET':'NULL')+' encKey='+!!localStorage.getItem(_ENC_MNEMONIC_KEY)+' mnemLen='+(W.wallet.mnemonic||'').length);
-      _cfg = {path:'',password:'',networkType:0,primaryAddress:W.wallet.address,privateViewKey:W.wallet.viewKey,restoreHeight:restoreH,server:{uri:fixNodeUrl(W.nodeUrl||'https://node.lateo.dev:443')}};
-      console.log('[WORKER] View-only wallet, restoreH='+restoreH);
+      _cfg = {restoreHeight:restoreH,server:{uri:fixNodeUrl(W.nodeUrl||'https://node.lateo.dev:443')}};
+      console.log('[WORKER] No seed in memory (fingerprint unlock): opening the stored wallet');
     }
-    _wSyncStartBals = {ZPH:0, ZSD:0, ZRS:0, ZYS:0}; _wSyncStartTot = {ZPH:0, ZSD:0, ZRS:0, ZYS:0};
-    await _wCmd('openWallet', {config:_cfg});
+    _cfg.subaddresses = _subStore().list.reduce(function(m,x){ return Math.max(m, x.i); }, 0);
+    var _opened = await _wCmd('openWallet', {config:_cfg});
+    try{ if(_up) localStorage.setItem('zw_upg_check', JSON.stringify(_up)); localStorage.setItem('zw_engine_v2', '1'); }catch(e){}
+    if(_opened && _opened.restoreHeight >= 0 && W.wallet.restoreHeight > _opened.restoreHeight){
+      W.wallet.restoreHeight = _opened.restoreHeight; save();
+    }
     _walletOpen = true;
-    _listenerRegistered = false;
     _connectedDaemonUrl = '';
     return true;
   }
 }
-
 async function closeFullWallet(){
   try{ await _wCmd('closeWallet'); }catch(e){}
-  _walletOpen = false; _listenerRegistered = false; _connectedDaemonUrl = '';
+  _walletOpen = false; _connectedDaemonUrl = '';
   console.log('[WORKER] Wallet closed');
 }
-
 async function pauseSync(){
   try{ await _wCmd('stopSyncing'); }catch(e){}
   console.log('[WORKER] Sync paused');
 }
-
 var _useWorker = false;
 var _walletWorker = null;
 var _wCmdId = 0;
 var _wPending = {};
-
-function _wCmd(cmd, params, transferables){
+function _wCmd(cmd, params){
   return new Promise(function(resolve, reject){
     if(!_walletWorker){ reject(new Error('No worker')); return; }
     var id = ++_wCmdId;
     _wPending[id] = {resolve:resolve, reject:reject};
-    var msg = Object.assign({cmd:cmd, id:id}, params||{});
-    if(transferables && transferables.length > 0){
-      _walletWorker.postMessage(msg, transferables);
-    } else {
-      _walletWorker.postMessage(msg);
-    }
+    _walletWorker.postMessage(Object.assign({cmd:cmd, id:id}, params||{}));
   });
 }
-
-var _wSyncTxMap = {};
-var _wTxNet = {};
-var _wTxHandledOpt = {};
-var _wPendingH = 0;
-var _wPendingT = 0;
 var _wLastProgressUI = 0;
 var _lastProgressSave = 0;
-var _wSyncStartBals = {ZPH:0, ZSD:0, ZRS:0, ZYS:0};
-var _wSyncStartTot  = {ZPH:0, ZSD:0, ZRS:0, ZYS:0};
-
-function _wHandleBalancesChanged(d){
-    var a1=d.a1, a2=d.a2, a3=d.a3;
-    var totalBal = fromAtoms(a1 || 0);
-    var _hasU = (a2 !== undefined && a2 !== null && String(a2) !== '');
-    var unlockedBal = fromAtoms(_hasU ? a2 : (a1||0));
-    var newBal = unlockedBal;
-    var key = null;
-    if(a3==='ZPH'||a3===0) key='ZPH';
-    else if(a3==='ZSD'||a3===1) key='ZSD';
-    else if(a3==='ZRS'||a3===2) key='ZRS';
-    else if(a3==='ZYS'||a3===3) key='ZYS';
-    if(!key) return;
-    var delta = totalBal - (_wSyncStartTot[key]||0);
-    _wSyncStartTot[key] = totalBal;
-    _wSyncStartBals[key] = newBal;
-    W.balances[key] = newBal;
-    W._chainBal = W._chainBal || {}; W._chainBal[key] = newBal;
-    W.lockedBals[key] = Math.max(0, totalBal - unlockedBal);
-    var _txH = _wPendingH > 0 ? _wPendingH : (W.scanHeight > 0 ? W.scanHeight : 1);
-    console.log('[CB] balancesChanged key='+key+' newBal='+newBal.toFixed(6)+' delta='+delta.toFixed(6)+' txH='+_txH);
-    var txKey = 'h'+_txH+'_'+key;
-    _wTxNet[txKey] = (_wTxNet[txKey]||0) + delta;
-    var net = _wTxNet[txKey];
-    if(_wTxHandledOpt[txKey]){
-      return;
-    }
-    if(net < -0.000001){
-      var _pend = (W.transactions||[]).filter(function(t){return t.type==='out'&&t.asset===key&&t.confirmed===false;});
-      if(_pend.length){
-        _pend[0].confirmed = true; if(!_pend[0].height) _pend[0].height=_txH;
-        _wTxHandledOpt[txKey] = true; delete _wSyncTxMap[txKey];
-        console.log('[CB] confirmed pending OUT '+key+' amount='+_pend[0].amount);
-      } else {
-        _wSyncTxMap[txKey] = {
-          type:'out', asset:key, amount:Math.abs(net),
-          timestamp:_wPendingT||(_wSyncTxMap[txKey]&&_wSyncTxMap[txKey].timestamp)||Math.floor(Date.now()/1000),
-          txid:(_outputTxids[_txH]||''), confirmed:true, height:_txH, fee:0
-        };
-        console.log('[CB] OUT tx (net) '+key+' amount='+Math.abs(net).toFixed(6));
-      }
-    } else if(net > 0.000001){
-      _wSyncTxMap[txKey] = {
-        type:'in', asset:key, amount:net,
-        timestamp:_wPendingT||(_wSyncTxMap[txKey]&&_wSyncTxMap[txKey].timestamp)||Math.floor(Date.now()/1000),
-        txid:(_outputTxids[_txH]||''), confirmed:true, height:_txH, fee:0
-      };
-      console.log('[CB] IN tx (net) '+key+' amount='+net.toFixed(6));
-    } else {
-      delete _wSyncTxMap[txKey];
-      console.log('[CB] net≈0 — no tx entry');
-    }
-}
-
 function _wOnMessage(ev){
   var d = ev.data;
   if(!d || !d.type) return;
-
   if(d.type === 'result' || d.type === 'error'){
     var cb = _wPending[d.id];
     if(cb){
@@ -3255,10 +3047,14 @@ function _wOnMessage(ev){
     }
     return;
   }
-
+  if(d.type === 'busy'){
+    _lastSyncProgressAt = Date.now();
+    return;
+  }
   if(d.type === 'progress'){
-    if(_syncAbort) return;
+    if(_syncAbort || !(d.height > 0)) return;
     if((d.height || 0) !== W.scanHeight) _lastSyncProgressAt = Date.now();
+    if((d.height || 0) > W.scanHeight) _syncFailCount = 0;
     W.scanHeight = d.height || 0;
     var _now = Date.now();
     if(_now - _lastProgressSave > 30000){ _lastProgressSave = _now; try{save();}catch(e){} }
@@ -3268,35 +3064,17 @@ function _wOnMessage(ev){
     setNet('sync', 'Syncing...');
     return;
   }
-
   if(d.type === 'balancesChanged'){
     if(_syncAbort) return;
-    try{ _wHandleBalancesChanged(d); }catch(e){ console.warn('[CB] balancesChanged handler error:', e && e.message); }
+    _setBalances(d); updBals();
     return;
-  }
-  if(d.type === 'outputReceived' || d.type === 'outputSpent'){
-    var h = d.height;
-    if(h){
-      _outputHeights.add(h);
-      _wPendingH = h;
-      _wPendingT = Math.floor(Date.now()/1000);
-      if(d.txid) _outputTxids[h] = d.txid;
-    }
-    return;
-  }
-
-  if(d.type === 'log'){
-    console.log('[WORKER] '+d.message);
   }
 }
-
 var _wChainTip = 0;
-
 async function _initWalletWorker(){
   if(!window.__nativeInitWallet) throw new Error('Native wallet engine not available');
   return window.__nativeInitWallet();
 }
-
 var _lastSyncProgressAt = 0, _refreshBusy = false, _syncWatchdog = null;
 var _SYNC_STALL_MS = 120000;
 async function refreshSync(reason){
@@ -3333,7 +3111,6 @@ function _startSyncWatchdog(){
     if(document.visibilityState === 'visible' && _syncStalled()) refreshSync('resume');
   });
 }
-
 async function doBlockchainSync(){
   _startSyncWatchdog();
   if(_syncing){
@@ -3347,11 +3124,9 @@ async function doBlockchainSync(){
   _lastSyncProgressAt = Date.now();
   var _gen = _syncGen;
   _activeSyncGen = _gen;
-
   var _run = (async function(){
     console.log('[SYNC] Start from block '+W.scanHeight+' node='+W.nodeUrl);
     setNet('sync','Connecting...');
-
     try{
       var info;
       try{ info = await daemonRpc('get_info'); }
@@ -3367,119 +3142,37 @@ async function doBlockchainSync(){
       console.log('[SYNC] chainTip='+chainTip);
       setSyncBlocks(W.scanHeight, chainTip);
       setNet('sync', 'Syncing...');
-
       await openFullWallet();
       if(_gen !== _syncGen){ console.log('[SYNC] stale sync ended after open'); return; }
-
       {
         try{
+          var _tipJ = null;
           try{
-            var _tipJ = await nativePost(fixNodeUrl(W.nodeUrl||'https://node.lateo.dev:443')+'/json_rpc',{jsonrpc:'2.0',id:'0',method:'get_info'});
+            _tipJ = await nativePost(fixNodeUrl(W.nodeUrl||'https://node.lateo.dev:443')+'/json_rpc',{jsonrpc:'2.0',id:'0',method:'get_info'});
             _wChainTip = (_tipJ&&_tipJ.result&&_tipJ.result.height)||0;
           }catch(e){ _wChainTip = 0; }
           if(_gen !== _syncGen){ console.log('[SYNC] stale sync ended after tip'); return; }
-
-          _wSyncTxMap = {};
-          _wTxNet = {}; _wTxHandledOpt = {};
-          _outputHeights = new Set();
-          _outputTxids = {};
-          _wPendingH = 0; _wPendingT = 0; _wLastProgressUI = 0;
-          _wSyncStartBals = {ZPH:0, ZSD:0, ZRS:0, ZYS:0};
-          _wSyncStartTot  = {ZPH:0, ZSD:0, ZRS:0, ZYS:0};
-          ['ZPH','ZSD','ZRS','ZYS'].forEach(function(k){
-            var hasConfirmedTx = (W.transactions||[]).some(function(t){ return t.asset===k && t.confirmed!==false; });
-            if(hasConfirmedTx){ _wSyncStartBals[k] = W.balances[k]||0; _wSyncStartTot[k] = (W.balances[k]||0)+((W.lockedBals&&W.lockedBals[k])||0); }
-          });
-          console.log('[SYNC-W] syncStartBals='+JSON.stringify(_wSyncStartBals)+' (0 means missing txs will be recreated)');
-
+          _wLastProgressUI = 0;
           var url = fixNodeUrl(W.nodeUrl||'https://node.lateo.dev:443');
           if(_connectedDaemonUrl !== url){
             await _wCmd('setDaemon', {url:url, user:'', pass:''});
             _connectedDaemonUrl = url;
           }
           if(_gen !== _syncGen){ console.log('[SYNC] stale sync ended after setDaemon'); return; }
-          if(!_listenerRegistered){
-            await _wCmd('setListener');
-            _listenerRegistered = true;
-          }
-          if(_gen !== _syncGen){ console.log('[SYNC] stale sync ended after setListener'); return; }
-
           console.log('[WORKER] Syncing wallet (UI scanHeight='+W.scanHeight+')');
           var _syncRes = await _wCmd('sync', {});
-          var _nodeSyncing = !!(_syncRes && _syncRes.daemonSynced === false);
+          var _nodeSyncing = !!(_tipJ && _tipJ.result && _tipJ.result.synchronized === false);
           _daemonUnsynced = _nodeSyncing;
           if(_nodeSyncing){
-            console.warn('[SYNC] node reports it is not fully synced (node height '+(_syncRes.daemonHeight||'?')+')');
+            console.warn('[SYNC] node reports it is not fully synced (node height '+((_syncRes && _syncRes.daemonHeight)||'?')+')');
             try{ toast('This node is still catching up — balances may be behind. Try Auto Pick Best.', 5000); }catch(e){}
           }
           if(_gen !== _syncGen){ console.log('[SYNC] stale sync ended after sync'); return; }
-
-          if(_syncAbort){
-            var _abortTxs = Object.values(_wSyncTxMap);
-            console.log('[SYNC-W] Aborted — merging '+_abortTxs.length+' accumulated entries before bailing');
-            if(_abortTxs.length > 0 && !_histFromWallet()){
-              var _abortMap = {};
-              (W.transactions||[]).forEach(function(t){
-                var k = (t.confirmed===false && t.txid) ? 'pending_'+t.txid+'_'+t.type+'_'+(t.asset||'ZPH') : 'h'+(t.height||0)+'_'+t.type+'_'+(t.asset||'ZPH');
-                _abortMap[k] = t;
-              });
-              _abortTxs.forEach(function(t){ _abortMap['h'+(t.height||0)+'_'+t.type+'_'+(t.asset||'ZPH')] = t; });
-              W.transactions = Object.values(_abortMap).sort(function(a,b){ return (b.timestamp||0)-(a.timestamp||0); });
-              console.log('[SYNC-W] After abort-merge: txs='+W.transactions.length);
-            }
-            save(); return;
-          }
-
-          if(!_histFromWallet()) try {
-            var callbackTxs = Object.values(_wSyncTxMap);
-            console.log('[SYNC-W] merge: callback=' + callbackTxs.length + ', existing=' + W.transactions.length);
-            (W.transactions||[]).forEach(function(t){ console.log('[SYNC-W] PRE-MERGE tx: '+t.type+'|'+(t.asset||'?')+'|h'+(t.height||0)+'|conf='+(t.confirmed===false?'PEND':'OK')+'|txid='+_truncTxid(t.txid)); });
-            if(callbackTxs.length > 0){
-              var mergedMap = {};
-              W.transactions.forEach(function(t){
-                var k;
-                if(t.confirmed === false && t.txid && (t.txid.indexOf('pending') === 0 || /^[0-9a-fA-F]{64}$/.test(t.txid))){
-                  k = 'pending_'+t.txid+'_'+t.type+'_'+(t.asset||'ZPH');
-                  console.log('[SYNC-W] Preserving PENDING tx with key:', k.slice(0,30));
-                } else {
-                  k = 'h'+(t.height||0)+'_'+t.type+'_'+(t.asset||'ZPH');
-                }
-                mergedMap[k] = t;
-              });
-              callbackTxs.forEach(function(t){
-                var k = 'h'+(t.height||0)+'_'+t.type+'_'+(t.asset||'ZPH');
-                mergedMap[k] = t;
-              });
-              W.transactions = Object.values(mergedMap).sort(function(a,b){ return (b.timestamp||0)-(a.timestamp||0); });
-            }
-            try{ _foldFeeRows(); }catch(e){}
-            console.log('[SYNC-W] after merge: txs=' + W.transactions.length);
-            (W.transactions||[]).forEach(function(t){ console.log('[SYNC-W] POST-MERGE tx: '+t.type+'|'+(t.asset||'?')+'|h'+(t.height||0)+'|conf='+(t.confirmed===false?'PEND':'OK')+'|txid='+_truncTxid(t.txid)); });
-          } catch(mergeErr) { console.warn('[SYNC-W] merge error:', mergeErr.message); }
-
+          if(_syncAbort){ save(); return; }
           try{ await fetchTxsFromDaemon(); }catch(e){ console.warn('[SYNC] tx times error:', e.message); }
           if(_gen !== _syncGen){ console.log('[SYNC] stale sync ended after timestamps'); return; }
-
-          var tot=0; Object.values(W.balances).forEach(function(v){tot+=v;});
-          if(tot===0 && W.transactions.length>0){
-            W.transactions.forEach(function(t){
-              var k=t.asset||'ZPH';
-              if(!W.balances[k]) W.balances[k]=0;
-              if(t.type==='in') W.balances[k]+=t.amount;
-              else W.balances[k]-=t.amount;
-            });
-            Object.keys(W.balances).forEach(function(k){ W.balances[k]=Math.max(0,W.balances[k]); });
-          }
-
-          if(_histFromWallet()){
-            var _rb = false;
-            try{ _rb = await _rebuildHistoryFromWallet(); }catch(e){ console.warn('[HIST-W] rebuild failed:', e && e.message); }
-            if(!_rb) await fillTxids();
-          } else {
-            await fillTxids();
-          }
-          if(_gen !== _syncGen){ console.log('[SYNC] stale sync ended after fillTxids'); return; }
-
+          try{ await _rebuildHistoryFromWallet(); }catch(e){ console.warn('[HIST-W] rebuild failed:', e && e.message); }
+          if(_gen !== _syncGen){ console.log('[SYNC] stale sync ended after history'); return; }
           await _applyNativeBalances();
           if(_gen !== _syncGen){ console.log('[SYNC] stale sync ended after balances'); return; }
           if(W._chainBal){ Object.keys(W._chainBal).forEach(function(k){ W.balances[k] = W._chainBal[k]; }); }
@@ -3487,6 +3180,7 @@ async function doBlockchainSync(){
           if(W._importFullRescan && W.scanHeight > 0){ delete W._importFullRescan; }
           if(W.scanHeight > 0){ try{ localStorage.removeItem('zw_full_rescan_pending'); }catch(e){} }
           _syncFailCount = 0;
+          if(!_nodeSyncing) _upgradeCheck();
           try{save();}catch(e){} try{updBals();}catch(e){} try{renderRecentTxs();}catch(e){console.warn('[RENDER] recent:',e.message);} try{renderAllTxs();}catch(e){console.warn('[RENDER] all:',e.message);} _markHistRebuilt();
           refreshSentTxStatus();
           if(_sendSessionActive){
@@ -3501,7 +3195,6 @@ async function doBlockchainSync(){
           } else {
             setNet('ok','Synced');
           }
-
           if(!_syncAbort && !_locked){
             clearTimeout(_nextSyncTimer);
             _nextSyncTimer = setTimeout(function(){
@@ -3511,7 +3204,6 @@ async function doBlockchainSync(){
               }
             }, _syncIntervalMs);
           }
-
           return;
         }catch(e){
           var _emsg = (e && e.message) || String(e || '');
@@ -3520,7 +3212,7 @@ async function doBlockchainSync(){
             return;
           }
           console.error('[WORKER SYNC] Failed:', _emsg);
-          _walletOpen = false; _listenerRegistered = false; _connectedDaemonUrl = '';
+          _walletOpen = false; _connectedDaemonUrl = '';
           _syncFailCount++;
           var cleanMsg = _formatWalletError(_emsg);
           if(_syncFailCount >= _MAX_SYNC_RETRIES){
@@ -3529,9 +3221,10 @@ async function doBlockchainSync(){
             toast('Sync paused after '+_MAX_SYNC_RETRIES+' errors — tap status dot or switch node to retry', 6000);
             return;
           }
-          setNet('err', cleanMsg.slice(0,50));
-
-          var retryDelay = 30000;
+          var _slow = /timed out|i\/o error/i.test(_emsg);
+          if(_slow) setNet('warn', 'Node is slow, trying again…'); else setNet('err', cleanMsg.slice(0,50));
+          updatePillText();
+          var retryDelay = _slow ? 5000 : 30000;
           if(_emsg.includes('not loaded') || _emsg.includes('No wallet')) retryDelay = 3000;
           clearTimeout(_nextSyncTimer);
           _nextSyncTimer = setTimeout(function(){
@@ -3570,7 +3263,6 @@ async function doBlockchainSync(){
       }
     }
   })();
-
   _activeSyncPromise = _run.finally(function(){
     if(_activeSyncGen === _gen){
       _syncing = false;
@@ -3579,11 +3271,9 @@ async function doBlockchainSync(){
   });
   return _activeSyncPromise;
 }
-
 function isValidZephyrAddress(a){
   return /^ZEPH[1-9A-HJ-NP-Za-km-z]{86,116}$/.test(a);
 }
-
 function cleanAmountStr(raw, maxDec){
   maxDec = (typeof maxDec === 'number' && maxDec >= 0) ? maxDec : 6;
   var s = String(raw || '').trim();
@@ -3610,7 +3300,7 @@ function amtClean(el, maxDec){
   if(v !== el.value) el.value = v;
 }
 var _scBuf='', _scBusy=false;
-var _scPrep = null;
+var _scPrep = null;      // {state:'busy'|'ready'|'error', token, fee:BigInt, amount:BigInt, at, ttl}
 var _scPrepGen = 0;
 var _sendMax = null;
 function _atomsFmt(b, dp){ return fromAtoms(String(b)).toFixed(dp == null ? 6 : dp); }
@@ -3643,9 +3333,8 @@ function _isUncertainRelayErr(e){
   var m = String((e && e.message) || e || '').toLowerCase();
   return m === 'timeout' || m.includes('timed out') || m.includes('timeout') ||
          m.includes('network') || m.includes('connection') || m.includes('reset') ||
-         m.includes('eof') || m.includes('broken pipe');
+         m.includes('eof') || m.includes('broken pipe') || m.includes('uncertain');
 }
-// The tx may have been broadcast even if relay failed: check before restoring the balance.
 async function _verifyPostRelayError(err, optTx, asset, amt, prep){
   try{
     _nTxMeta = null;
@@ -3669,11 +3358,11 @@ async function _verifyPostRelayError(err, optTx, asset, amt, prep){
   if(_isUncertainRelayErr(err)) return { status: 'uncertain' };
   return { status: 'failed' };
 }
-async function _scPrepare(cfgObj, sweep){
+async function _scPrepare(cfgObj, sweep, combine){
   var gen = ++_scPrepGen;
   _scPrep = {state:'busy'};
   _scFeeRows('Calculating…', '—');
-  _scSetStatus('Building the transaction to get the exact fee…', 'var(--muted)');
+  _scSetStatus(combine ? 'Collecting your coins… this can take several minutes with many small coins. Keep the app open.' : 'Building the transaction to get the exact fee…', 'var(--muted)');
   _syncAbort = true; clearTimeout(_nextSyncTimer);
   try{
     await pauseSync();
@@ -3681,7 +3370,7 @@ async function _scPrepare(cfgObj, sweep){
       txConfigJson: JSON.stringify(cfgObj),
       nodeUrl: fixNodeUrl(W.nodeUrl || 'https://node.lateo.dev:443'),
       sweep: !!sweep
-    }), 120000);
+    }), sweep ? 1800000 : 120000);
     if(gen !== _scPrepGen || _locked){ _discardPrep(); return null; }
     if(!r || !r.token) throw new Error('The wallet built no transaction');
     var _mintRaw = r.minted != null ? r.minted : (r.receiveAmount != null ? r.receiveAmount : (r.destinationAmount != null ? r.destinationAmount : null));
@@ -3690,7 +3379,7 @@ async function _scPrepare(cfgObj, sweep){
       try{ var _mb = BigInt(String(_mintRaw)); if(_mb > 0n) _mintBig = _mb; }catch(_){}
     }
     _scPrep = {state:'ready', token:r.token, fee:BigInt(r.fee || '0'), amount:BigInt(r.amount || '0'),
-               minted:_mintBig, count:r.count || 1, at:Date.now(), ttl:Number(r.ttlMs) || 180000};
+               minted:_mintBig, count:r.count || 1, inputs:Number(r.inputs) || 0, at:Date.now(), ttl:Number(r.ttlMs) || 180000};
     return _scPrep;
   }catch(e){
     if(gen === _scPrepGen) _scPrep = {state:'error'};
@@ -3701,7 +3390,6 @@ async function _scPrepare(cfgObj, sweep){
 }
 function _scPrepReady(){ return !!(_scPrep && _scPrep.state === 'ready'); }
 function _scPrepExpired(){ return !_scPrepReady() || (Date.now() - _scPrep.at) > (_scPrep.ttl - 10000); }
-
 var _sendBioCb = null;
 function _bioOn(){ try{ return bioAvailable() && bioEnabled() && !!(window.Android && Android.showBiometricPrompt && typeof Android.sendBioSupported === 'function' && Android.sendBioSupported()); }catch(e){ return false; } }
 var _sendBioMode = false;
@@ -3725,7 +3413,7 @@ function _scBioShow(){
     var m = document.getElementById('send-confirm-modal');
     if(!m || m.style.display === 'none' || ses !== _scBioSession || _scBioAsked !== ses) return;
     if(_scPrepReady()){ _scBioAsked = -1; setTimeout(scFingerprint, 150); return; }
-    if((_scPrep && _scPrep.state === 'error') || n >= 480){ scUsePin(); return; }
+    if((_scPrep && _scPrep.state === 'error') || n >= (_cmbPending ? 7400 : 480)){ scUsePin(); return; }
     setTimeout(function(){ wait(n + 1); }, 250);
   })(0);
 }
@@ -3799,7 +3487,7 @@ function _scTexts(title, sub, addrLabel){ setText('sc-title', title); setText('s
 function closeSendConfirm(keepPending){
   _scAction = null; _sendBioCb = null; _scBioAsked = -1; _scBioSession++;
   if(!keepPending){
-    _sendPending = null; _swPending = null;
+    _sendPending = null; _swPending = null; _cmbPending = null;
     _scPrepGen++;
     if(_scPrep){ _discardPrep(); }
     _scPrep = null;
@@ -3809,7 +3497,6 @@ function closeSendConfirm(keepPending){
   _scBuf=''; _scBusy=false; updDots('sc-dots','scd','');
   var s=document.getElementById('sc-status'); if(s) s.textContent='';
 }
-
 async function confirmSendAuth(submittedPin){
   var st=document.getElementById('sc-status'), btn=document.getElementById('sc-confirm-btn');
   var fromKey = (typeof submittedPin === 'string');
@@ -3892,7 +3579,6 @@ async function _nativeAuthorizeSend(pin){
     return r && r.ok ? {ok:true} : {ok:false, reason:(r&&r.reason)||'wrong', retryMs:(r&&r.retryMs)||0};
   }catch(e){ return {ok:false, reason:'error'}; }
 }
-
 async function doSend(){
   if(_sending || _locked) return;
   const addr   = document.getElementById('send-addr').value.trim();
@@ -3946,7 +3632,7 @@ async function doSend(){
     var sendAmt = fromAtoms(pr.amount.toString());
     q.amt = sendAmt;
     document.getElementById('sc-amt').textContent = _atomsFmt(pr.amount)+' '+symC+'  ('+fmtFiat(sendAmt*(W.prices[asset]||0))+')';
-    _scFeeRows(_atomsFmt(pr.fee)+' '+symC, _atomsFmt(pr.amount + pr.fee)+' '+symC);
+    _scFeeRows(_atomsFmt(pr.fee)+' '+symC, _atomsFmt(pr.amount + pr.fee)+' '+symC, 'Total leaving wallet');
     _scSetStatus(pr.count > 1 ? 'This send needs '+pr.count+' transactions (fee shown is the total).' : '', 'var(--muted)');
   }catch(e){
     if(_sendPending !== q) return;
@@ -3954,7 +3640,6 @@ async function doSend(){
     _scSetStatus('❌ '+_spendFailMsg(e && e.message, asset), 'var(--coral)');
   }
 }
-
 async function _executeSend(){
   var q = _sendPending; _sendPending = null;
   if(_sending || !q){ if(q && q.prep) _discardPrep(); return; }
@@ -3962,7 +3647,6 @@ async function _executeSend(){
   if(!prep || !prep.token){ _discardPrep(); var _s0=document.getElementById('send-status'); if(_s0){ _s0.textContent='❌ Review the send again'; _s0.style.color='var(--coral)'; } return; }
   if(_locked){ _discardPrep(); return; }
   const addr   = q.addr;
-  const amtRaw = q.amtRaw;
   const amt    = q.amt;
   const asset  = q.asset;
   const st     = document.getElementById('send-status');
@@ -4002,6 +3686,7 @@ async function _executeSend(){
   var _feeN = fromAtoms(prep.fee.toString());
   var _optTx = {type:'out', asset:asset, amount:amt, fee:_feeN, _feeExact:true, timestamp:Math.floor(Date.now()/1000), txid:'pending'+Date.now(), confirmed:false};
   W.transactions.unshift(_optTx);
+  _setPendTot(asset, _owned(asset).tot - amt - _feeN);
   W.balances[asset] = Math.max(0, avail - amt - _feeN);
   var _a=document.getElementById('send-addr'); if(_a) _a.value='';
   var _m=document.getElementById('send-amt'); if(_m) _m.value='';
@@ -4018,11 +3703,10 @@ async function _executeSend(){
       _discardPrep();
       var _oiL = W.transactions.indexOf(_optTx);
       if(_oiL >= 0) W.transactions.splice(_oiL, 1);
-      W.balances[asset] = avail;
+      W.balances[asset] = avail; _setPendTot(asset, null);
       try{save();}catch(_){} try{updBals();}catch(_){} try{renderRecentTxs();}catch(_){} try{renderAllTxs();}catch(_){}
       return;
     }
-
     {
       console.log('[SEND] relay '+prep.amount+' atoms '+assetTypeStr+(q.max ? ' (MAX)' : '')+' fee '+prep.fee+' to '+addr.slice(0,8)+'...'+addr.slice(-4));
       var nodeUrl = fixNodeUrl(W.nodeUrl || 'https://node.lateo.dev:443');
@@ -4065,7 +3749,7 @@ async function _executeSend(){
     }
     var _oi = W.transactions.indexOf(_optTx);
     if(_oi >= 0) W.transactions.splice(_oi, 1);
-    W.balances[asset] = avail;
+    W.balances[asset] = avail; _setPendTot(asset, null);
     try{save();}catch(e2){} try{updBals();}catch(e2){} try{renderRecentTxs();}catch(e2){console.warn('[RENDER] recent:',e2.message);} try{renderAllTxs();}catch(e2){console.warn('[RENDER] all:',e2.message);}
     var errMsg = (e && e.message) || 'Send failed';
     if(errMsg.toLowerCase().includes('not enough') || errMsg.toLowerCase().includes('enough money') || errMsg.toLowerCase().includes('insufficient')){
@@ -4091,11 +3775,12 @@ async function _executeSend(){
     if(!_locked){ _syncAbort = false; resumeBackgroundSync(); }
   }
 }
-
 var _AB_KEY = 'zw_addrbook', _abTarget = null;
-function abLoad(){ try{ var a = JSON.parse(localStorage.getItem(_AB_KEY)||'[]'); return Array.isArray(a)?a.filter(function(c){return c&&c.n&&c.a;}):[]; }catch(e){ return []; } }
-function abStore(a){ try{ localStorage.setItem(_AB_KEY, JSON.stringify(a)); }catch(e){ toast('Could not save'); } abSub(); }
-function abSub(){ var el=document.getElementById('ab-sub'); if(!el) return; var n=abLoad().length; el.textContent = n ? n+(n===1?' contact':' contacts') : 'Save addresses with names'; }
+var _AB_TIP = {n:'Tip Developer', a:'ZEPHYR3E2UhHa4tqXWs3DBHpRbQBDrX8p4eK6F3R4iozWH4zBJeG2LicLtejgizbMW3tMvemM3X6iFTnsE61mSFrFnttJDVM5uR5D'};
+function _abOwn(a){ return (Array.isArray(a) ? a : []).filter(function(c){ return c && c.n && c.a && c.a !== _AB_TIP.a; }); }
+function abLoad(){ var own = []; try{ own = _abOwn(JSON.parse(localStorage.getItem(_AB_KEY)||'[]')); }catch(e){} return [{n:_AB_TIP.n, a:_AB_TIP.a}].concat(own); }
+function abStore(a){ try{ localStorage.setItem(_AB_KEY, JSON.stringify(_abOwn(a))); }catch(e){ toast('Could not save'); } abSub(); }
+function abSub(){ var el=document.getElementById('ab-sub'); if(!el) return; var n=abLoad().length - 1; el.textContent = n ? n+(n===1?' contact':' contacts') : 'Save addresses with names'; }
 function abShort(a){ return a.slice(0,8)+'…'+a.slice(-6); }
 function abRender(){
   var el=document.getElementById('ab-list'); if(!el) return;
@@ -4103,7 +3788,7 @@ function abRender(){
   el.innerHTML = list.length ? list.map(function(c,i){
     return '<div class="ab-row" data-i="'+i+'" style="cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none"><div class="ab-av">'+htmlEsc(c.n.charAt(0).toUpperCase())+'</div>'+
       '<div style="flex:1;min-width:0"><div class="ab-nm">'+htmlEsc(c.n)+'</div><div class="ab-ad">'+htmlEsc(abShort(c.a))+'</div></div>'+
-      '<button class="ab-del" style="display:none;background:var(--coral);color:#fff;border:none;border-radius:10px;padding:8px 14px;font-size:12px;font-weight:700;font-family:var(--font);cursor:pointer" data-i="'+i+'">Delete</button></div>';
+      (c.a === _AB_TIP.a ? '' : '<button class="ab-del" style="display:none;background:var(--coral);color:#fff;border:none;border-radius:10px;padding:8px 14px;font-size:12px;font-weight:700;font-family:var(--font);cursor:pointer" data-i="'+i+'">Delete</button>')+'</div>';
   }).join('') : '<div style="font-size:13px;color:var(--muted);text-align:center;padding:22px 0">No contacts yet</div>';
 }
 (function(){
@@ -4126,7 +3811,7 @@ function abRender(){
   document.addEventListener('contextmenu',function(e){ if(row(e)) e.preventDefault(); });
   document.addEventListener('click',function(e){
     var d=e.target.closest && e.target.closest('.ab-del');
-    if(d){ var a=abLoad(), c=a[+d.getAttribute('data-i')]; if(c){ a.splice(+d.getAttribute('data-i'),1); abStore(a); abRender(); toast('Deleted '+c.n); } return; }
+    if(d){ var a=abLoad(), c=a[+d.getAttribute('data-i')]; if(c && c.a !== _AB_TIP.a){ a.splice(+d.getAttribute('data-i'),1); abStore(a); abRender(); toast('Deleted '+c.n); } return; }
     var r=row(e); if(!r) return;
     if(held){ held=false; return; }
     var vis=r.querySelector('.ab-del'); if(vis && vis.style.display!=='none'){ vis.style.display='none'; return; }
@@ -4137,7 +3822,7 @@ function abOpen(targetId){
   if(_locked) return;
   _abTarget = (typeof targetId==='string') ? targetId : null;
   document.getElementById('ab-hint').style.display = _abTarget ? 'block' : 'none';
-  document.getElementById('ab-msg').textContent=''; 
+  document.getElementById('ab-msg').textContent='';
   abRender();
   document.getElementById('sh-book').classList.add('open');
 }
@@ -4171,89 +3856,6 @@ async function abSave(){
   }
 }
 document.addEventListener('DOMContentLoaded', abSub);
-
-function _histNeedsCheck(){
-  var seen = {}, txs = W.transactions || [];
-  for(var i = 0; i < txs.length; i++){
-    var t = txs[i]; if(t.confirmed === false) continue;
-    if(t.type === 'out' && t.txid && !(t.fee > 0) && !t._feeChecked) return true;
-    if(!t.txid) return true;
-    var k = t.txid + '|' + t.type + '|' + t.asset; if(seen[k]) return true; seen[k] = 1;
-  }
-  return false;
-}
-function _applyNativeFees(cands){
-  var byHash = {}, changed = 0;
-  cands.forEach(function(c){ if(c.out) byHash[c.hash] = c; });
-  (W.transactions || []).forEach(function(t){
-    if(t.type !== 'out' || !t.txid || t.confirmed === false) return;
-    var c = byHash[t.txid];
-    if(c && c.out.asset === t.asset && c.out.fee > 0){
-      if(!(t.fee > 0) || Math.abs(t.fee - c.out.fee) > 0.0000005){ t.fee = c.out.fee; changed++; }
-      if(Math.abs(t.amount - (c.out.sent + c.out.fee)) <= 0.000002){ t.amount = c.out.sent; changed++; }
-    }
-    if(!t._feeChecked){ t._feeChecked = true; changed++; }
-  });
-  if(changed) console.log('[HIST] fees: updated ' + changed + ' field(s) from the wallet record');
-  return changed;
-}
-
-function _dedupeHistory(cands){
-  var txs = W.transactions || [], byHash = {}, removed = 0, fixed = 0;
-  cands.forEach(function(c){ byHash[c.hash] = c; });
-  var TOL_IN = 0.000002;
-  function inLeg(c, t){ return c.ins.some(function(x){ return x.asset === t.asset && Math.abs(x.amt - t.amount) <= TOL_IN; }); }
-  txs.forEach(function(t){
-    if(!t.txid || t.confirmed === false) return;
-    var c = byHash[t.txid]; if(!c) return;
-    var ok = t.swapTo ? true : (t.type === 'out' ? !!(c.out && c.out.asset === t.asset) : inLeg(c, t));
-    if(!ok){ t.txid = ''; fixed++; return; }
-    if(c.h && t.height !== c.h){ t.height = c.h; }
-  });
-  var keep = [], seen = {};
-  txs.forEach(function(t){
-    if(t.txid && t.confirmed !== false){
-      var k = t.txid + '|' + t.type + '|' + t.asset;
-      if(seen[k]){ removed++; return; }
-      seen[k] = 1;
-    }
-    keep.push(t);
-  });
-  keep = keep.filter(function(t){
-    if(t.txid || t.confirmed === false || t.swapTo) return true;
-    var tol = t.type === 'out' ? 0.05 : TOL_IN;
-    var dup = keep.some(function(o){
-      return o !== t && o.txid && o.type === t.type && o.asset === t.asset &&
-             Math.abs(o.amount - t.amount) <= tol && Math.abs((o.height||0) - (t.height||0)) <= 30;
-    });
-    if(dup){ removed++; return false; }
-    if(t.type === 'in'){
-      var echo = keep.some(function(o){
-        return o.type === 'out' && o.asset === t.asset && o.amount >= t.amount && (o.amount - t.amount) <= 0.005 &&
-               Math.abs((o.height||0) - (t.height||0)) <= 5;
-      });
-      var realDeposit = cands.some(function(c){ return !c.out && inLeg(c, t); });
-      if(echo && !realDeposit){ removed++; return false; }
-      var anyInLeg = cands.some(function(c){ return inLeg(c, t); });
-      if(!anyInLeg && t.height){
-        var nearOut = cands.some(function(c){ return c.out && c.out.asset === t.asset && c.h &&
-                        Math.abs(c.h - t.height) <= 5 && t.amount < c.out.sent; });
-        var nearIn = cands.some(function(c){ return !c.out && c.h && Math.abs(c.h - t.height) <= 5 &&
-                        c.ins.some(function(x){ return x.asset === t.asset; }); });
-        if(nearOut && !nearIn){ removed++; console.log('[HIST] dropped change row '+t.asset+' h'+t.height); return false; }
-      }
-    }
-    return true;
-  });
-  if(removed || fixed){
-    W.transactions = keep;
-    console.log('[HIST] clean-up: removed '+removed+' duplicate row(s), dropped '+fixed+' wrong TX ID(s)');
-  }
-  var pr = _pruneOrphanedPending(W.transactions, 0);
-  if(pr.changed){ W.transactions = pr.txs; removed++; }
-  return removed + fixed;
-}
-
 function _withTimeout(pr, ms){
   return Promise.race([pr, new Promise(function(_, rej){ setTimeout(function(){ rej(new Error('timeout')); }, ms); })]);
 }
@@ -4282,16 +3884,19 @@ function _applyNativeTimes(meta){
   if(changed) W.transactions.sort(function(a,b){ return b.timestamp - a.timestamp; });
   return changed;
 }
+function _setBalances(b){
+  W._chainBal = W._chainBal || {};
+  ['ZPH','ZSD','ZRS','ZYS'].forEach(function(k){
+    var tot = fromAtoms(b.total[k] || 0), unl = fromAtoms(b.unlocked[k] || 0);
+    W.balances[k] = unl; W._chainBal[k] = unl;
+    W.lockedBals[k] = Math.max(0, tot - unl);
+  });
+}
 async function _applyNativeBalances(){
   try{
     var r = await _withTimeout(_wCmd('getBalances', {}), 8000);
     if(!r || !r.total || !r.unlocked) return false;
-    W._chainBal = W._chainBal || {};
-    ['ZPH','ZSD','ZRS','ZYS'].forEach(function(k){
-      var tot = fromAtoms(r.total[k] || 0), unl = fromAtoms(r.unlocked[k] || 0);
-      W.balances[k] = unl; W._chainBal[k] = unl;
-      W.lockedBals[k] = Math.max(0, tot - unl);
-    });
+    _setBalances(r);
     console.log('[BAL] native balances applied');
     return true;
   }catch(e){ console.warn('[BAL] native balances unavailable:', e && e.message); return false; }
@@ -4319,38 +3924,6 @@ async function _swapReserveCheck(from, to){
   var what = (from==='ZPH'&&to==='ZSD') ? 'Minting ZSD' : (from==='ZRS'&&to==='ZPH') ? 'Redeeming ZRS' : 'Minting ZRS';
   var need = rule==='min4' ? 'needs a reserve ratio of at least 400%' : 'is only allowed while the reserve ratio is below 800%';
   return { block: bad.length > 0, msg: what + ' ' + need + ' (now ' + pct + ').' };
-}
-
-var _HIST_SRC_KEY = 'zw_hist_src', _HIST_LEGACY_KEY = 'zw_hist_legacy';
-function _histFromWallet(){ try{ return localStorage.getItem(_HIST_SRC_KEY) === 'wallet'; }catch(e){ return false; } }
-function updateHistSrcUI(){
-  var on = _histFromWallet();
-  var dot = document.getElementById('histsrc-dot'), knob = document.getElementById('histsrc-knob'), sub = document.getElementById('histsrc-sub');
-  if(dot) dot.style.background = on ? 'var(--accent)' : 'var(--dim)';
-  if(knob) knob.style.left = on ? '18px' : '2px';
-  if(sub) sub.textContent = on ? 'On · exact records from the wallet' : 'Off · history built from balance changes';
-}
-async function toggleHistSrc(){
-  if(_histFromWallet() && _bgSyncEnabled){
-    toast('Background Sync needs this — turn Background Sync off first', 3500);
-    return;
-  }
-  if(_histFromWallet()){
-    try{ localStorage.removeItem(_HIST_SRC_KEY); }catch(e){}
-    try{
-      var bak = JSON.parse(localStorage.getItem(_HIST_LEGACY_KEY) || 'null');
-      if(Array.isArray(bak)){ W.transactions = normTxList(bak); localStorage.removeItem(_HIST_LEGACY_KEY); }
-    }catch(e){}
-    save(); try{ renderRecentTxs(); renderAllTxs(); }catch(e){}
-    updateHistSrcUI(); toast('History: back to the old list', 2500);
-    return;
-  }
-  try{ localStorage.setItem(_HIST_LEGACY_KEY, JSON.stringify(W.transactions || [])); }catch(e){}
-  try{ localStorage.setItem(_HIST_SRC_KEY, 'wallet'); }catch(e){}
-  updateHistSrcUI();
-  var ok = false;
-  try{ ok = await _rebuildHistoryFromWallet(); }catch(e){}
-  toast(ok ? 'History rebuilt from wallet records' : 'History will rebuild from wallet records after the next sync', 3500);
 }
 function _buildWalletHistory(list, prevRows, nowSec){
   function key(a){ return a === 'ZEPH' ? 'ZPH' : a; }
@@ -4409,83 +3982,29 @@ function _buildWalletHistory(list, prevRows, nowSec){
   return {rows:rows, dropped:dropped};
 }
 async function _rebuildHistoryFromWallet(){
-  if(!_histFromWallet()) return false;
   var r = await _withTimeout(_wCmd('getTxHistory', {}), 15000);
   if(!r || !Array.isArray(r.txs)) return false;
-  if(r.viewOnly){ console.warn('[HIST-W] wallet is view-only — keeping the current list'); return false; }
   var out = _buildWalletHistory(r.txs, W.transactions);
   if(out.dropped.length){
     out.dropped.forEach(function(d){ console.log('[HIST-CHECK] hid same-coin receive inside own send (change): ' + _truncTxid(d.hash) + ' ' + fromAtoms(d.amount.toString()) + ' ' + d.asset); });
   }
   var noHash = out.rows.filter(function(t){ return t.type === 'in' && !t.txid; }).length;
   console.log('[HIST-W] rebuilt from wallet: ' + r.txs.length + ' records -> ' + out.rows.length + ' rows' + (out.dropped.length ? (', change hidden: ' + out.dropped.length) : '') + (noHash ? (', WARNING receive rows without TX ID: ' + noHash) : ''));
+  try{
+    if(localStorage.getItem('zw_hist_src') !== 'wallet'){
+      localStorage.setItem('zw_hist_legacy', JSON.stringify(W.transactions || []));
+      localStorage.setItem('zw_hist_src', 'wallet');
+    }
+  }catch(e){}
   _nTxMeta = null;
   W.transactions = normTxList(out.rows);
   return true;
 }
-
-async function fillTxids(){
-  try{
-    var missing = (W.transactions||[]).filter(function(t){ return t.confirmed!==false && !t.txid; });
-    if(!missing.length && !_histNeedsCheck()) return 0;
-    var list = (await _nativeTxMeta(5000)).list;
-    if(!list.length) return 0;
-    function key(a){ return a==='ZEPH'?'ZPH':a; }
-    var cands = list.map(function(w){
-      var o = w.out ? {asset:key(w.out.asset), amt:fromAtoms(w.out.amount)+fromAtoms(w.fee||0),
-                       sent:fromAtoms(w.out.amount), fee:fromAtoms(w.fee||0)} : null;
-      var ins = (w.in||[]).map(function(x){ return {asset:key(x.asset), amt:fromAtoms(x.amount)}; });
-      return {hash:w.hash, h:w.height||0, out:o, ins:ins};
-    });
-    var used = {};
-    (W.transactions||[]).forEach(function(t){ if(t.txid) used[t.txid]=1; });
-    function pick(t, sameHeight){
-      var best=null, bd=1e18;
-      cands.forEach(function(c){
-        if(used[c.hash]) return;
-        if(sameHeight && !(t.height && c.h===t.height)) return;
-        var d = null;
-        if(t.type==='out'){ if(c.out && c.out.asset===t.asset) d = Math.abs(c.out.amt - t.amount); }
-        else if(!c.out){ c.ins.forEach(function(x){ if(x.asset===t.asset){ var e=Math.abs(x.amt-t.amount); if(d===null||e<d) d=e; } }); }
-        if(d===null) return;
-        if(!sameHeight && d > (t.type==='out'?0.05:0.000002)) return;
-        if(d<bd){ bd=d; best=c; }
-      });
-      return best;
-    }
-    var n=0;
-    [true,false].forEach(function(sameH){
-      missing.forEach(function(t){
-        if(t.txid) return;
-        var c = pick(t, sameH);
-        if(c){ t.txid=c.hash; used[c.hash]=1; if(!t.height && c.h) t.height=c.h; n++; }
-      });
-    });
-    console.log('[TXID] filled '+n+' of '+missing.length+' missing TX IDs');
-    var cleaned = 0;
-    try{ cleaned = _dedupeHistory(cands); }catch(e){ console.warn('[HIST] clean-up failed:', e && e.message); }
-    if(cleaned){
-      missing = (W.transactions||[]).filter(function(t){ return t.confirmed!==false && !t.txid; });
-      used = {}; (W.transactions||[]).forEach(function(t){ if(t.txid) used[t.txid]=1; });
-      [true,false].forEach(function(sameH){ missing.forEach(function(t){
-        if(t.txid) return; var c = pick(t, sameH);
-        if(c){ t.txid=c.hash; used[c.hash]=1; if(!t.height && c.h) t.height=c.h; n++; }
-      }); });
-      try{ _dedupeHistory(cands); }catch(e){}
-    }
-    var feesSet = 0;
-    try{ feesSet = _applyNativeFees(cands); }catch(e){ console.warn('[HIST] fee update failed:', e && e.message); }
-    if(n || cleaned || feesSet){ try{save();}catch(e){} try{renderRecentTxs();}catch(e){} try{renderAllTxs();}catch(e){} }
-    return n;
-  }catch(e){ console.warn('[TXID] lookup failed:', e && e.message); return 0; }
-}
-
 async function fetchTxsFromDaemon(){
   if(!W.wallet) return;
   _nTxMeta = null;
   _applyNativeTimes(await _withTimeout(_nativeTxMeta(0), 10000));
 }
-
 function _pruneOrphanedPending(txs, maxAgeSec){
   if(!Array.isArray(txs) || !txs.length) return { txs: txs || [], changed: false };
   var now = Math.floor(Date.now() / 1000);
@@ -4511,7 +4030,6 @@ function expireStalePending(){
   if(res.changed){ W.transactions = res.txs; save(); }
   return res.changed;
 }
-
 function resumeBackgroundSync(){
   if(_locked) return;
   setTimeout(function(){
@@ -4522,7 +4040,6 @@ function resumeBackgroundSync(){
     })(10);
   }, 12000);
 }
-
 async function refreshSentTxStatus(){
   if(!W.transactions || !W.transactions.length) return false;
   var pend = W.transactions.filter(function(t){
@@ -4534,7 +4051,7 @@ async function refreshSentTxStatus(){
   var changed=false;
   pend.forEach(function(t){
     var w = meta.byHash[t.txid];
-    if(!w) return;
+    if(!w) return;                                   // wallet hasn't seen it yet — leave pending
     var h = Number(w.height || 0);
     if(w.confirmed && h > 0){
       if(t.height!==h){ t.height=h; changed=true; }
@@ -4546,7 +4063,6 @@ async function refreshSentTxStatus(){
   if(changed){ save(); renderRecentTxs(); renderAllTxs(); }
   return changed;
 }
-
 function startSyncUI(){
   const btn = document.getElementById('sync-btn');
   if(btn){ btn.classList.add('syncing'); }
@@ -4557,7 +4073,6 @@ function startSyncUI(){
     updatePillText();
   }
 }
-
 async function syncNow(){
   if(_syncing){ toast('Syncing...'); return; }
   _syncAbort = false;
@@ -4565,9 +4080,7 @@ async function syncNow(){
   startSyncUI();
   doBlockchainSync().finally(stopSyncUI);
 }
-
 let qrStream=null, qrAnimFrame=null, jsQRLoaded=false, usingCapScanner=false;
-
 function loadJsQR(cb){
   if(jsQRLoaded){cb();return;}
   const s=document.createElement('script');
@@ -4576,7 +4089,6 @@ function loadJsQR(cb){
   s.onerror=()=>cb();
   document.head.appendChild(s);
 }
-
 async function startNativeQrScan(){
   try{
     var P = (window.Capacitor && Capacitor.Plugins) ? Capacitor.Plugins.BarcodeScanner : null;
@@ -4609,7 +4121,6 @@ async function startNativeQrScan(){
     return false;
   }
 }
-
 var _qrTarget = null;
 var _qrOpenGen = 0;
 function openQrScanner(target){
@@ -4628,20 +4139,16 @@ function openQrScanner(target){
   console.log('[CAM] no getUserMedia — trying native scanner bridge');
   startNativeQrScan().then(function(handled){ if(!handled){ _openQrScanner_webview(); } });
 }
-
 function _openQrScanner_webview(){
   usingCapScanner = false;
   var modal = document.getElementById('qr-scanner-modal');
   if(modal) modal.style.display='flex';
   setText('qr-scan-status','Opening camera\u2026');
-
   loadJsQR(function(){});
-
   if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
     startWebCamScanner();
     return;
   }
-
   if(window.AndroidSettings && window.AndroidSettings.openNativeCamera){
     if(window.AndroidSettings.hasCameraPermission && !window.AndroidSettings.hasCameraPermission()){
       if(window.AndroidSettings.requestCameraPermission){ window.AndroidSettings.requestCameraPermission(); return; }
@@ -4652,11 +4159,9 @@ function _openQrScanner_webview(){
     try{ window.AndroidSettings.openNativeCamera(); return; }
     catch(e){ console.warn('[CAM] native open failed:', e); usingCapScanner=false; if(dc) dc.style.display='none'; }
   }
-
   setText('qr-scan-status','Camera not supported \u2014 paste the address instead');
   showQrPasteFallback();
 }
-
 function _qrFocusModes(track){
   try{ var c = track && track.getCapabilities ? track.getCapabilities() : {}; return (c && c.focusMode) || []; }
   catch(e){ return []; }
@@ -4696,7 +4201,6 @@ async function _qrOpenStream(gen){
   if(myGen !== _qrOpenGen){ _qrStop(sFallback); return null; }
   return sFallback;
 }
-
 async function startWebCamScanner(){
   var vid = document.getElementById('qr-video');
   var cvs = document.getElementById('qr-canvas');
@@ -4756,7 +4260,6 @@ async function startWebCamScanner(){
     }
   }
 }
-
 var _qrFrameTick = 0;
 function _qrScanLoop(){
   var vid = document.getElementById('qr-video');
@@ -4782,27 +4285,23 @@ function _qrScanLoop(){
           handleQrResult(code.data);
           return;
         }
-      }catch(e){  }
+      }catch(e){ /* frame not ready */ }
     }
   }
   qrAnimFrame = requestAnimationFrame(_qrScanLoop);
 }
-
 window.onCameraPermissionResult = function(granted){
   if(granted){ var _savedTarget = _qrTarget; setTimeout(function(){ openQrScanner(_savedTarget); }, 150); }
   else { var p=document.getElementById('cam-perm-modal'); if(p) p.style.display='flex'; }
 };
-
 window.onNativeCameraReady = function(){
   setText('qr-scan-status','Align QR code within the frame');
 };
-
 window.onNativeCameraError = function(msg){
   console.warn('[CAM] Error:', msg);
   document.getElementById('qr-scanner-modal').style.display='none';
   document.getElementById('cam-perm-modal').style.display='flex';
 };
-
 window.onNativeCameraFrame = function(dataUrl){
   window._qrNativeGotFrame = true;
   clearTimeout(window._qrNativeTimeout);
@@ -4830,12 +4329,10 @@ window.onNativeCameraFrame = function(dataUrl){
   };
   window._nativeCamImg.src = dataUrl;
 };
-
 function closeCamPermModal(){
   var p = document.getElementById('cam-perm-modal');
   if(p) p.style.display='none';
 }
-
 function _openAppSettings(){
   try{
     if(window.AndroidSettings && window.AndroidSettings.openAppSettings){
@@ -4844,29 +4341,15 @@ function _openAppSettings(){
     }
   }catch(e){ console.warn('[CAM] AndroidSettings bridge failed:',e); }
   try{
-    if(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NativeSettings){
-      window.Capacitor.Plugins.NativeSettings.openAndroid({option:'application_details'});
-      return;
-    }
-  }catch(e){}
-  try{
-    if(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App){
-      window.Capacitor.Plugins.App.openUrl({url:'package:com.aeolus.wallet'});
-      return;
-    }
-  }catch(e){}
-  try{
     window.location.href = 'intent:#Intent;action=android.settings.APPLICATION_DETAILS_SETTINGS;data=package:com.aeolus.wallet;launchFlags=0x10000000;end';
     return;
   }catch(e){}
   toast('Settings → Apps → Aeolus → Permissions → Camera → Allow', 5000);
 }
-
 function showQrPasteFallback(){
   var fb = document.getElementById('qr-fallback-overlay');
   if(fb) fb.style.display = 'flex';
 }
-
 function closeQrScanner(){
   _qrOpenGen++;
   try{ if(window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.BarcodeScanner){ Capacitor.Plugins.BarcodeScanner.stopScan(); } }catch(e){}
@@ -4889,7 +4372,6 @@ function closeQrScanner(){
   var dc=document.getElementById('qr-display-canvas'); if(dc) dc.style.display='none';
   try{ if(window.AndroidSettings&&window.AndroidSettings.closeNativeCamera) window.AndroidSettings.closeNativeCamera(); }catch(e){}
 }
-
 function parseQrPayload(content){
   var raw = String(content || '').trim();
   if(!raw) return { address: '', amount: '' };
@@ -4914,7 +4396,6 @@ function parseQrPayload(content){
   }
   return { address: address.trim(), amount: amount.trim() };
 }
-
 function handleQrResult(content){
   try{
     var parsed = parseQrPayload(content);
@@ -4964,7 +4445,6 @@ function handleQrResult(content){
     return false;
   }
 }
-
 var _FEE_RESERVE = 0.02;
 function _lockedOf(a){ return (W.lockedBals && W.lockedBals[a]) || 0; }
 function _updSendAvail(){
@@ -4993,12 +4473,10 @@ function maxAmt(){
   var st = document.getElementById('send-status');
   if(st && bal > 0){ st.textContent = 'MAX sends everything spendable. The exact fee is taken out and shown before you confirm.'; st.style.color='var(--muted)'; }
 }
-
 function openRecv(){
   if(!window._qrBuilt){ buildQR(); window._qrBuilt = true; }
   openSheet('sh-recv');
 }
-
 function _fitAssetText(){
   var rows = document.querySelectorAll('#home-assets .tr'); if(!rows.length) return;
   var names = [], amts = [], subs = [];
@@ -5040,23 +4518,24 @@ function renderRecentTxs(){
   expireStalePending();
   const el=document.getElementById('recent-txs');if(!el)return;
   if(!Array.isArray(W.transactions)) W.transactions=[];
-  const txs=W.transactions.slice(0,1);
+  const txs=_histItems().slice(0,1);
   const emptyMsg = W.scanHeight > 0 ? '<div style="font-size:13px;color:var(--muted);text-align:center;padding:24px 0">No transactions found</div>' : '<div style="font-size:13px;color:var(--muted);text-align:center;padding:24px 0">Sync wallet to see transactions</div>';
-  el.innerHTML=txs.length?txs.map(function(tx){return safeTxRow(tx,false);}).join(''):emptyMsg;
+  el.innerHTML=txs.length?txs.map(function(it){
+    if(it.kind === 'combine') return combineRow(it, false);
+    if(it.kind === 'swap') return swapRow(it).replace(' onclick="expandTx(this)"', '').replace('cursor:pointer">', '">');
+    return safeTxRow(it,false);
+  }).join(''):emptyMsg;
   setTimeout(_fitHome, 0);
 }
 let txSortOrder = 'newest';
 let txSearchOpen = false;
 let txSortOpen = false;
-
 var _txPage = 0;
 var _txPageSize = 20;
-
 function getTxPage(txs, page) {
   var start = page * _txPageSize;
   return txs.slice(start, start + _txPageSize);
 }
-
 function renderPagination(totalTxs, currentPage, containerId) {
   var totalPages = Math.ceil(totalTxs / _txPageSize);
   if(totalPages <= 1) return '';
@@ -5071,7 +4550,6 @@ function renderPagination(totalTxs, currentPage, containerId) {
   html += '</div>';
   return html;
 }
-
 function changeTxPage(dir) {
   var txs = getFilteredTxs();
   var totalPages = Math.ceil(txs.length / _txPageSize);
@@ -5080,7 +4558,6 @@ function changeTxPage(dir) {
   var scroll = document.querySelector('#page-history .scroll');
   if(scroll) scroll.scrollTop = 0;
 }
-
 var _hMain = 'all', _hSub = null;
 function _histTk(a){ return a === 'ZPH' ? 'ZPH' : a; }
 function _histItems(){
@@ -5088,8 +4565,13 @@ function _histItems(){
   var txs = W.transactions.filter(function(t){ return t && typeof t === 'object'; });
   var convOut = {};
   txs.forEach(function(t){ if(t.type === 'out' && t.swapTo && t.txid) convOut[t.txid] = t; });
-  var items = [];
+  var items = [], cmb = _combineIndex(), cmbDone = [];
   txs.forEach(function(t){
+    var g = t.type === 'out' && t.txid && cmb[t.txid];
+    if(g){
+      if(cmbDone.indexOf(g) < 0){ cmbDone.push(g); items.push(_combineItem(g, txs)); }
+      return;
+    }
     if(t.type === 'out' && t.swapTo){
       var got = 0;
       txs.forEach(function(x){ if(x.type === 'in' && x.txid === t.txid && x.asset === t.swapTo) got += (Number(x.amount) || 0); });
@@ -5107,7 +4589,7 @@ function _histItems(){
 function getFilteredTxs() {
   var items = _histItems();
   if(_hMain === 'swap') items = items.filter(function(t){ return t.kind === 'swap'; });
-  else if(_hMain === 'type') items = items.filter(function(t){ return t.kind !== 'swap' && (!_hSub || t.type === _hSub); });
+  else if(_hMain === 'type') items = items.filter(function(t){ return t.kind !== 'swap' && t.kind !== 'combine' && (!_hSub || t.type === _hSub); });
   else if(_hMain === 'asset' && _hSub) items = items.filter(function(t){
     return t.kind === 'swap' ? (t.from === _hSub || t.to === _hSub) : t.asset === _hSub;
   });
@@ -5116,6 +4598,7 @@ function getFilteredTxs() {
   var hide=_balHidden();
   if(q){
     items=items.filter(function(t){
+      if(t.kind === 'combine' && 'combined coins'.includes(q)) return true;
       if(t.kind === 'swap'){
         var names = (_histTk(t.from)+' '+_histTk(t.to)+' '+t.from+' '+t.to+' swap').toLowerCase();
         return (t.txid||'').toLowerCase().includes(q) || names.includes(q) || (!hide && (String(t.fromAmt).includes(q) || String(t.toAmt).includes(q)));
@@ -5185,9 +4668,11 @@ function _histRow(it){
   if(it && it.kind === 'swap'){
     try{ return swapRow(it); }catch(e){ console.warn('[SWAPROW] render failed:', e && e.message); return ''; }
   }
+  if(it && it.kind === 'combine'){
+    try{ return combineRow(it, true); }catch(e){ console.warn('[COMBINEROW] render failed:', e && e.message); return ''; }
+  }
   return safeTxRow(it, true);
 }
-
 function renderAllTxs(){
   expireStalePending();
   const el=document.getElementById('all-txs');if(!el)return;
@@ -5243,7 +4728,6 @@ function setTxSort(order,btn){
 }
 const ASSET_COLOR = {ZPH:'#7C5CFC',ZSD:'#3EEDBF',ZRS:'#FF5370',ZYS:'#38BDF8'};
 const ASSET_BG = {ZPH:'rgba(124,92,252,0.18)',ZSD:'rgba(62,237,191,0.15)',ZRS:'rgba(255,83,112,0.15)',ZYS:'rgba(56,189,248,0.15)'};
-
 function htmlEsc(s) {
   if (s == null) return '';
   return String(s)
@@ -5253,7 +4737,6 @@ function htmlEsc(s) {
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 }
-
 function txRow(tx, expandable){
   tx = normTx(tx) || {type:'in',asset:'ZPH',amount:0,fee:0,height:0,timestamp:0,txid:'',confirmed:true};
   const isIn = tx.type==='in';
@@ -5262,23 +4745,17 @@ function txRow(tx, expandable){
   const bg = ASSET_BG[tx.asset]||'rgba(99,72,255,0.18)';
   const failed = !!tx.failed;
   const pending = !failed && tx.confirmed===false;
-
   const dtStr = _fmtDateTime(tx.timestamp);
-
   const usd = _balHidden() ? '••••' : fmtFiat(tx.amount*(((W.prices&&W.prices[tx.asset])||0)));
-  const txidShort = tx.txid ? tx.txid.slice(0,8)+'...'+tx.txid.slice(-6) : '';
   const statusBadge = failed
     ? '<span style="font-size:9px;background:rgba(255,75,75,0.2);color:var(--coral);border-radius:4px;padding:1px 5px;margin-left:6px;font-weight:700">FAILED</span>'
     : (pending ? '<span style="font-size:9px;background:rgba(251,191,36,0.2);color:var(--yellow);border-radius:4px;padding:1px 5px;margin-left:6px;font-weight:700">PENDING</span>' : '');
-
   const icon = isIn
     ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="'+color+'" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>'
     : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--coral)" stroke-width="2.5"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>';
-
   const amtColor = isIn ? 'var(--green)' : 'var(--coral)';
   const amtStyle = failed ? 'color:'+amtColor+';opacity:0.7;text-decoration:line-through;' : 'color:'+amtColor+';';
   const amtStr = _balHidden() ? (isIn?'+':'-')+'••••••' : (tx.amount > 0 ? (isIn?'+':'-')+tx.amount.toFixed(6) : (isIn?'Received':'Sent'));
-
   const mainRow =
     '<div style="display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;padding:14px 0">'+
       '<div class="ti" style="background:'+bg+'">'+icon+'</div>'+
@@ -5291,11 +4768,9 @@ function txRow(tx, expandable){
         '<div style="font-size:11px;color:var(--muted);font-family:var(--mono);margin-top:2px">'+usd+'</div>'+
       '</div>'+
     '</div>';
-
   if(!expandable){
     return '<div class="tr" style="flex-direction:column;align-items:stretch;gap:0;padding:0">'+mainRow+'</div>';
   }
-
   var _txidVal  = tx.txid ? htmlEsc(tx.txid) : (failed ? 'Failed — transaction rejected' : (pending ? 'Pending — not yet confirmed' : 'Not available'));
   var _blockVal = tx.height ? 'Block '+String(tx.height).replace(/\B(?=(\d{3})+(?!\d))/g,',') : (failed ? 'Failed' : (pending ? 'Pending' : 'Not available'));
   const detailBox =
@@ -5311,11 +4786,9 @@ function txRow(tx, expandable){
         '</div>' : '')+
       (tx.txid ? '<div style="display:flex;justify-content:flex-end"><button onclick="copyTxidFromRow(event)" style="background:var(--accent);color:#fff;border:none;border-radius:8px;font-size:11px;font-weight:700;padding:6px 14px;cursor:pointer;font-family:var(--font);white-space:nowrap">Copy TX ID</button></div>' : '')+
     '</div>';
-
   var _tid = String(tx.txid||'').replace(/[^a-zA-Z0-9]/g,'');
   return '<div class="tr" data-txid="'+_tid+'" onclick="expandTx(this)" style="flex-direction:column;align-items:stretch;gap:0;padding:0;cursor:pointer">'+mainRow+detailBox+'</div>';
 }
-
 var _expandedTxids = {};
 function expandTx(row){
   const detail = row.querySelector('.tx-detail');
@@ -5334,7 +4807,6 @@ function copyTxidFromRow(e){
     toast('TX ID copied!');
   }
 }
-
 function updSettings(){
   const node=getAllNodes()[selectedNodeIdx]||getAllNodes()[0];
   setText('node-sub',node?node.name:'Not connected');
@@ -5479,7 +4951,6 @@ async function cpApply(oldPin, newPin){
     toast('❌ PIN not changed — your old PIN still works', 5000);
   }
 }
-
 function seedPinDel(){if(_seedRevealBuf.length>0){_seedRevealBuf=_seedRevealBuf.slice(0,-1);updDots('seed-pin-dots','seed-pd',_seedRevealBuf);}}
 function copyAddr(){if(!(W.wallet&&W.wallet.address))return;_copyText(curRecvAddr());toast('Address copied!');}
 function showRescanOptions(){
@@ -5503,13 +4974,12 @@ async function doRescan(fromZero){
   var h = fromZero ? 0 : parseInt((inp?inp.value:'')||'') || 0;
   var label = h > 0 ? 'block ' + h.toLocaleString() : 'block 0';
   console.log('[RESCAN] requested from block ' + h + ' (typed "' + (inp ? inp.value : '') + '", fromZero=' + !!fromZero
-    + ', wallet start ' + ((W.wallet && W.wallet.restoreHeight) || 0) + ', histFromWallet=' + _histFromWallet() + ', walletOpen=' + !!_walletOpen + ')');
+    + ', wallet start ' + ((W.wallet && W.wallet.restoreHeight) || 0) + ', walletOpen=' + !!_walletOpen + ')');
   var _P = (typeof _zwPlugin === 'function') ? _zwPlugin() : null;
-  if(_histFromWallet() && _walletOpen && _P && typeof _P.rescanWallet === 'function'){
+  if(_walletOpen && _P && typeof _P.rescanWallet === 'function'){
     if(await _nativeRescan(h, label)) return;
     console.warn('[RESCAN] native rescan failed — falling back to rebuilding from the seed');
   }
-
   var _canRebuild = false;
   try{ _canRebuild = !!(window.Android && Android.clearWalletCache); }catch(e){}
   if(_canRebuild){
@@ -5522,13 +4992,11 @@ async function doRescan(fromZero){
       return;
     }
   }
-
   _syncGen++;
   _syncAbort = true; _syncFailCount = 0;
   clearTimeout(_nextSyncTimer);
   pauseSync().catch(function(){});
   stopSyncUI();
-
   W.balances = {ZPH:0, ZSD:0, ZRS:0, ZYS:0};
   W.lockedBals = {ZPH:0, ZSD:0, ZRS:0, ZYS:0};
   W.transactions = [];
@@ -5536,24 +5004,19 @@ async function doRescan(fromZero){
   W.scanHeight = h;
   updBals();
   renderRecentTxs();
-
   var _nd = document.getElementById('netdot');
   if(_nd) _nd.className = 'nd nsync';
   _netState = 'sync'; _netMsg = 'Preparing rescan...';
   setSyncBlocks(0, 0);
-
   updatePillText();
-
   await new Promise(function(r){ setTimeout(r, 200); });
-
-  _walletOpen = false; _listenerRegistered = false; _connectedDaemonUrl = '';
+  _walletOpen = false; _connectedDaemonUrl = '';
   _fixTsRan = false;
   if(_canRebuild){
     try{ Android.clearWalletCache(); }catch(e){ console.warn('[RESCAN] clearWalletCache:', e && e.message); }
     W.wallet.restoreHeight = h;
     console.log('[RESCAN] fallback: stored wallet removed, rebuilding from the seed at block '+h+' (restoreHeight now '+W.wallet.restoreHeight+')');
   }
-
   save();
   document.getElementById('rescan-panel').style.display = 'none';
   navTo('home');
@@ -5568,12 +5031,11 @@ async function doRescan(fromZero){
     });
   }, 300);
 }
-var _rescanBusy = false, _rescanGen = 0, _rescanRefreshTimer = 0;
+var _rescanBusy = false, _rescanGen = 0;
 async function _nativeRescan(h, label){
   if(_rescanBusy) console.log('[RESCAN] a rescan was already running — restarting from block ' + h);
   var gen = ++_rescanGen;
   _rescanBusy = true;
-  clearTimeout(_rescanRefreshTimer);
   _syncGen++; _syncAbort = true; _syncFailCount = 0;
   clearTimeout(_nextSyncTimer);
   try{ await pauseSync(); }catch(e){}
@@ -5582,17 +5044,11 @@ async function _nativeRescan(h, label){
   navTo('home');
   var _nd = document.getElementById('netdot'); if(_nd) _nd.className = 'nd nsync';
   W.scanHeight = h;
-  if(h === 0) window._intentionalRescan = true;
+  if(h === 0) window._intentionalRescan = true;   // keep the "new wallet → jump to tip" logic out of it
   try{ save(); }catch(e){}
   _netState = 'sync'; _netMsg = 'Rescanning...'; setSyncBlocks(h, 0); updatePillText();
   console.log('[RESCAN] native rescan starting at block ' + h);
-  var ok = false, refreshed = false;
-  _rescanRefreshTimer = setTimeout(function(){
-    if(gen !== _rescanGen || _locked) return;
-    refreshed = true;
-    console.log('[RESCAN] automatic refresh');
-    refreshSync('rescan');
-  }, 2500);
+  var ok = false;
   try{
     var r = await _wCmd('rescanWallet', {height: h});
     if(gen !== _rescanGen){ console.log('[RESCAN] earlier rescan ended (replaced by a newer one)'); return true; }
@@ -5615,8 +5071,8 @@ async function _nativeRescan(h, label){
     _rescanBusy = false;
     if(!_locked){
       _syncAbort = false;
-      if(ok && !refreshed){ clearTimeout(_rescanRefreshTimer); refreshed = true; console.log('[RESCAN] done — automatic refresh'); setTimeout(function(){ refreshSync('rescan'); }, 300); }
-      else if(!ok){ clearTimeout(_rescanRefreshTimer); setTimeout(function(){ startSyncUI(); doBlockchainSync().finally(stopSyncUI); }, 300); }
+      if(ok){ console.log('[RESCAN] done — automatic refresh'); setTimeout(function(){ refreshSync('rescan'); }, 300); }
+      else { setTimeout(function(){ startSyncUI(); doBlockchainSync().finally(stopSyncUI); }, 300); }
     }
   }
   return ok;
@@ -5650,11 +5106,9 @@ async function doWipe(opts){
     delete _wPending[id];
   });
   if(_useWorker && _walletWorker){ try{_walletWorker.terminate();}catch(e){} _walletWorker=null; _useWorker=false; }
-  _walletOpen = false; _listenerRegistered = false; _connectedDaemonUrl = '';
+  _walletOpen = false; _connectedDaemonUrl = '';
   _debugLog = []; _sendSessionLog = []; _sendSessionActive = false;
   _resetLogBuffer();
-  _wSyncTxMap = {}; _wTxNet = {}; _wTxHandledOpt = {};
-  _outputHeights = new Set(); _outputTxids = {};
   _fixTsRan = false;
   _pepperCache = null; _kdfCache = {};
   curWallet = null; _preGen = null;
@@ -5696,7 +5150,6 @@ async function doWipe(opts){
     toast('Wallet deleted');
   }
 }
-
 if(window.Capacitor){
   document.addEventListener('deviceready', function(){
     if(_fiat() !== 'USD') refreshFx(false);
@@ -5709,7 +5162,6 @@ if(window.Capacitor){
     boot();
   });
 }
-
 function fitTabletScale(){
   try{
     var w = window.innerWidth, h = window.innerHeight;
@@ -5735,9 +5187,7 @@ function fitTabletScale(){
 }
 window.addEventListener('resize', fitTabletScale);
 window.addEventListener('orientationchange', function(){ setTimeout(fitTabletScale, 250); });
-
 let _lockTimer = null;
-
 function lockWallet(){
   if(!W.wallet || !W._hasPinSet) return;
   _locked = true;
@@ -5770,7 +5220,6 @@ function lockWallet(){
   initPinLockUI();
   setTimeout(initPinPageBio, 300);
 }
-
 function resumeAfterUnlock(){
   _ensureBgService();
   _syncGen++;
@@ -5781,15 +5230,12 @@ function resumeAfterUnlock(){
   startSyncUI();
   doBlockchainSync().finally(stopSyncUI);
 }
-
 var _bgTime = 0;
 function onAppBackground(){
   if(_bgTime && Date.now() - _bgTime < 500) return;
   _bgTime = Date.now();
   save();
-
   if(_bgSyncEnabled) console.log('[LIFECYCLE] Backgrounded — background service syncs. scanHeight='+W.scanHeight);
-
   _syncAbort = true;
   clearTimeout(_nextSyncTimer);
   stopSyncUI();
@@ -5797,7 +5243,6 @@ function onAppBackground(){
   console.log('[LIFECYCLE] Backgrounded. scanHeight='+W.scanHeight);
   _lockTimer = setTimeout(lockWallet, 5000);
 }
-
 function onAppForeground(){
   var elapsed = _bgTime ? (Date.now() - _bgTime) : 0;
   var threshold = 5000;
@@ -5819,7 +5264,6 @@ function onAppForeground(){
     setTimeout(resumeAfterUnlock, 500);
   }
 }
-
 var _usingCapacitorApp = false;
 if(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App){
   window.Capacitor.Plugins.App.addListener('appStateChange', function(state){
@@ -5832,13 +5276,11 @@ document.addEventListener('visibilitychange', ()=>{
   if(document.visibilityState === 'hidden'){ onAppBackground(); }
   else { onAppForeground(); }
 });
-
 window.addEventListener('pagehide', function(){
   _syncAbort = true; stopSyncUI(); save();
   closeFullWallet().catch(()=>{});
   console.log('[LIFECYCLE] pagehide — closed wallet, scanHeight='+W.scanHeight);
 });
-
 var _NAV_ICO_HOME = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>';
 var _NAV_ICO_GEAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06-.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
 var _homeBtnMode = 'home', _hpTimer = null, _hpFired = false;
@@ -5855,6 +5297,7 @@ function _navSync(pageId){
     var b = document.getElementById('nav-home'); if(b) b.classList.add('active');
   }
   if(pageId === 'page-home'){
+    document.querySelectorAll('.ni').forEach(function(n){ n.classList.toggle('active', n.id === 'nav-home'); });
     try{
       if(!localStorage.getItem('zw_tip_hold_home')){
         localStorage.setItem('zw_tip_hold_home', '1');
@@ -5883,7 +5326,6 @@ function _navSync(pageId){
     navTo('home');
   });
 })();
-
 var SW_ASSETS = {
   ZPH:{name:'Zephyr', tk:'ZPH'}, ZSD:{name:'Zephyr Stable Dollar', tk:'ZSD'},
   ZRS:{name:'Zephyr Reserve Share', tk:'ZRS'}, ZYS:{name:'Zephyr Yield Share', tk:'ZYS'}
@@ -5915,8 +5357,7 @@ function roundDownSwapAmountStr(raw){
   var frac = ((rounded % ATOMS) / SW_CONV_STEP).toString().padStart(4, '0').replace(/0+$/, '');
   return frac ? (whole.toString() + '.' + frac) : whole.toString();
 }
-var swFrom = 'ZPH', swTo = 'ZSD', swSrc = -1 , _swBusy = false, _swPending = null;
-
+var swFrom = 'ZPH', swTo = 'ZSD', swSrc = -1 /* -1 = all addresses, else subaddress index */, _swBusy = false, _swPending = null;
 function _swIco(a){
   try{ var el = document.getElementById('b-'+a.toLowerCase()); var im = el.closest('.tr').querySelector('img'); return im ? im.src : ''; }catch(e){ return ''; }
 }
@@ -6155,6 +5596,127 @@ async function swPreview(){
     _scSetStatus('❌ '+_spendFailMsg(e && e.message, q.from, {swap:true, src:q.src}), 'var(--coral)');
   }
 }
+var _cmbPending = null, _COMBINE_KEY = 'zw_combines';
+function _combineList(){ try{ var a = JSON.parse(localStorage.getItem(_COMBINE_KEY) || '[]'); return Array.isArray(a) ? a.filter(function(g){ return g && Array.isArray(g.h); }) : []; }catch(e){ return []; } }
+function _combineAdd(hashes, coins){ try{ localStorage.setItem(_COMBINE_KEY, JSON.stringify(_combineList().concat([{h:hashes, n:coins || 0}]).slice(-100))); }catch(e){} }
+function _combineIndex(){ var m = {}; _combineList().forEach(function(g){ g.h.forEach(function(h){ m[h] = g; }); }); return m; }
+function _combineItem(g, txs){
+  var rows = txs.filter(function(t){ return t && t.type === 'out' && g.h.indexOf(t.txid) >= 0; });
+  if(!rows.length) return null;
+  var failed = rows.filter(function(t){ return t.failed; }).length;
+  return {kind:'combine', type:'out', asset:rows[0].asset, coins:Number(g.n) || 0, ids:rows.map(function(t){ return String(t.txid); }),
+          amount:rows.reduce(function(a,t){ return a + (Number(t.amount) || 0); }, 0), fee:rows.reduce(function(a,t){ return a + (Number(t.fee) || 0); }, 0),
+          txid:rows.map(function(t){ return t.txid; }).join(' '), height:Math.max.apply(null, rows.map(function(t){ return Number(t.height) || 0; })),
+          timestamp:Math.max.apply(null, rows.map(function(t){ return Number(t.timestamp) || 0; })),
+          status: rows.some(function(t){ return !t.failed && t.confirmed === false; }) ? 'pending' : (failed === rows.length ? 'failed' : (failed ? 'partial' : 'done'))};
+}
+function combineRow(it, expandable){
+  var sym = htmlEsc(it.asset), color = ASSET_COLOR[it.asset] || 'var(--accent)', bg = ASSET_BG[it.asset] || 'rgba(99,72,255,0.18)', hide = _balHidden();
+  var tag = {pending:['PENDING','rgba(251,191,36,0.2)','var(--yellow)'], failed:['FAILED','rgba(255,75,75,0.2)','var(--coral)'], partial:['PART FAILED','rgba(255,75,75,0.2)','var(--coral)']}[it.status];
+  var badge = tag ? '<span style="font-size:9px;background:' + tag[1] + ';color:' + tag[2] + ';border-radius:4px;padding:1px 5px;margin-left:6px;font-weight:700">' + tag[0] + '</span>' : '';
+  var what = it.coins > 0 ? it.coins.toLocaleString() + ' coins → ' + it.ids.length : 'Coins joined';
+  var main = '<div style="display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;padding:14px 0">' +
+    '<div class="ti" style="background:' + bg + '"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="2.4"><path d="M5 3v4a5 5 0 0 0 5 5h9"/><path d="M5 21v-4a5 5 0 0 1 5-5"/><polyline points="15 8 19 12 15 16"/></svg></div>' +
+    '<div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:700;display:flex;align-items:center">Combined <span style="color:' + color + ';margin-left:5px">' + sym + '</span>' + badge + '</div>' +
+    '<div style="font-size:12px;margin-top:3px">' + what + '</div>' +
+    '<div style="font-size:10px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + _fmtDateTime(it.timestamp) + '</div></div>' +
+    '<div style="text-align:right;flex-shrink:0"><div style="font-size:11px;color:var(--muted)">Fee</div>' +
+    '<div style="font-size:13px;font-weight:700;font-family:var(--mono);margin-top:2px">' + (hide ? '••••' : it.fee.toFixed(6)) + '</div></div></div>';
+  if(!expandable) return '<div class="tr" style="flex-direction:column;align-items:stretch;gap:0;padding:0">' + main + '</div>';
+  function lbl(t){ return '<div style="font-size:10px;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:0.5px">' + t + '</div>'; }
+  var ids = it.ids.map(function(h){ return String(h).replace(/[^a-zA-Z0-9]/g, ''); });
+  var box = '<div class="tx-detail" style="display:none;background:var(--dim);border-radius:12px;padding:12px 14px 14px;margin:0 0 14px">' +
+    lbl('Stayed in your wallet') + '<div style="font-size:12px;font-family:var(--mono);margin-bottom:10px">' + (hide ? '••••••' : it.amount.toFixed(6)) + ' ' + sym + '</div>' +
+    lbl(ids.length > 1 ? ids.length + ' TX IDs' : 'TX ID') + '<div style="font-size:11px;font-family:var(--mono);word-break:break-all;margin-bottom:10px;line-height:1.5">' + ids.join('<br>') + '</div>' +
+    lbl('Block') + '<div style="font-size:11px;font-family:var(--mono);margin-bottom:10px">' + (it.height ? it.height.toLocaleString() : 'Pending') + '</div>' +
+    '<div style="display:flex;justify-content:flex-end"><button data-ids="' + ids.join(' ') + '" onclick="copyCombineIds(event)" style="background:var(--accent);color:#fff;border:none;border-radius:8px;font-size:11px;font-weight:700;padding:6px 14px;cursor:pointer;font-family:var(--font)">' + (ids.length > 1 ? 'Copy TX IDs' : 'Copy TX ID') + '</button></div></div>';
+  return '<div class="tr" data-txid="' + ids[0] + '" onclick="expandTx(this)" style="flex-direction:column;align-items:stretch;gap:0;padding:0;cursor:pointer">' + main + box + '</div>';
+}
+function copyCombineIds(e){
+  e.stopPropagation();
+  _copyText(e.target.closest('[data-ids]').getAttribute('data-ids').split(' ').join('\n'));
+  toast('Copied!');
+}
+async function swCombine(){
+  if(_swBusy || _sending || _locked) return;
+  swCloseMenus();
+  var asset = swFrom, tk = SW_ASSETS[asset].tk;
+  if(!W.wallet || !W.wallet.address){ _swStatus('❌ Wallet not ready', 'var(--coral)'); return; }
+  if(!_useWorker || !W.scanHeight){ _swStatus('❌ Please sync first', 'var(--coral)'); return; }
+  if(!((W.balances && W.balances[asset]) > 0)){
+    _swStatus(_lockedOf(asset) > 0.000001 ? '❌ Your ' + tk + ' is still unlocking (≈20 min). Try again after that.' : '❌ No ' + tk + ' to combine', 'var(--coral)');
+    return;
+  }
+  var q = _cmbPending = { asset:asset, addr:W.wallet.address };
+  _scTexts('Combine ' + tk + ' Coins', 'Joins your small ' + tk + ' coins into fewer, bigger ones so swaps and sends fit. They go to your own address and lock for about 20 minutes. On the blockchain, this links these coins to one owner.', 'Stays in');
+  setText('sc-amt', 'All unlocked ' + tk);
+  setText('sc-addr', 'This wallet (primary address)');
+  setText('sc-auth-label', 'Enter ' + _authNoun() + ' to authorize');
+  _scBuf = ''; _scBusy = false;
+  _showDots('scd', _pinLen()); updDots('sc-dots','scd','');
+  _scAction = _executeCombine;
+  document.getElementById('send-confirm-modal').style.display = 'flex';
+  _scBioShow();
+  try{
+    var pr = await _scPrepare({ accountIndex:0, destinations:[{address:q.addr, amount:'1'}], sourceCurrency:asset, destinationCurrency:asset }, true, true);
+    if(!pr || _cmbPending !== q) return;
+    if(pr.inputs > 0 && pr.inputs <= pr.count){       // nothing would get bigger: don't spend a fee on it
+      closeSendConfirm(false);
+      _swStatus('✅ Your ' + tk + ' is already combined. Nothing to do.', 'var(--green)');
+      return;
+    }
+    q.prep = pr;
+    setText('sc-amt', pr.inputs > 0 ? pr.inputs.toLocaleString() + ' coins → ' + pr.count : 'All unlocked ' + tk);
+    _scFeeRows(_atomsFmt(pr.fee) + ' ' + tk, _balHidden() ? '••••••' : _atomsFmt(pr.amount) + ' ' + tk, 'You keep');
+    _scSetStatus(pr.count > 1 ? 'This needs ' + pr.count + ' transactions (fee shown is the total).' : '', 'var(--muted)');
+  }catch(e){
+    if(_cmbPending !== q) return;
+    _scFeeRows('—', '—', 'You keep');
+    _scSetStatus('❌ ' + _spendFailMsg(e && e.message, asset), 'var(--coral)');
+  }
+}
+async function _executeCombine(){
+  var q = _cmbPending; _cmbPending = null;
+  var prep = q && q.prep; _scPrep = null;
+  if(!prep || !prep.token || _swBusy || _sending || _locked){ if(prep) _discardPrep(); return; }
+  var tk = SW_ASSETS[q.asset].tk, btn = document.getElementById('sw-combine'), prev = document.getElementById('sw-btn');
+  _swBusy = true; _sending = true;
+  if(btn) btn.disabled = true;
+  if(prev) prev.disabled = true;
+  _swStatus('⏳ Combining your ' + tk + ' coins… keep the app open.');
+  _syncAbort = true; clearTimeout(_nextSyncTimer);
+  try{
+    await pauseSync();
+    if(_locked){ _discardPrep(); return; }
+    console.log('[COMBINE] relay ' + prep.inputs + ' coins of ' + q.asset + ' -> ' + prep.count + ' tx, fee ' + prep.fee);
+    var nodeUrl = fixNodeUrl(W.nodeUrl || 'https://node.lateo.dev:443');
+    var r = await _withTimeout(_wCmd('relayPrepared', {token:prep.token, nodeUrl:nodeUrl}), Math.min(1800000, 90000 * prep.count));
+    var hashes = ((r && r.txs) || []).map(function(t){ return t && t.hash; }).filter(Boolean);
+    if(!hashes.length) throw new Error('The wallet returned no transaction, nothing was combined');
+    _setPendTot(q.asset, _owned(q.asset).tot - fromAtoms(prep.fee.toString()));
+    _combineAdd(hashes, prep.inputs);
+    _swStatus('✅ Coins combined. Your ' + tk + ' unlocks in about 20 minutes, then you can swap.', 'var(--green)');
+    toast('✅ Combining ' + tk + ' coins', 4000);
+  }catch(e){
+    console.warn('[COMBINE] failed:', e && e.message);
+    if(_isUncertainRelayErr(e)){
+      var sent = String((e && e.message) || '').match(/\b[0-9a-f]{64}\b/g); if(sent) _combineAdd(sent, prep.inputs);
+      _setPendTot(q.asset, _owned(q.asset).tot - fromAtoms(prep.fee.toString()));
+      _swStatus('⚠️ Some coins may still be combining. Wait about 20 minutes and check History before trying again.', 'var(--yellow)');
+    } else {
+      _swStatus('❌ ' + _formatWalletError(e && e.message), 'var(--coral)');
+    }
+  }finally{
+    try{ await _applyNativeBalances(); }catch(e){}
+    try{ await _rebuildHistoryFromWallet(); }catch(e){}
+    try{ save(); updBals(); renderRecentTxs(); renderAllTxs(); }catch(e){}
+    _swBusy = false; _sending = false;
+    if(btn) btn.disabled = false;
+    if(prev) prev.disabled = false;
+    if(!_locked){ _syncAbort = false; resumeBackgroundSync(); }
+    try{ swRefresh(); }catch(e){}
+  }
+}
 async function _executeSwap(){
   var q = _swPending; _swPending = null;
   if(!q || _swBusy || _sending){ if(q && q.prep) _discardPrep(); return; }
@@ -6181,6 +5743,7 @@ async function _executeSwap(){
   var _feeN = fromAtoms(prep.fee.toString());
   var _optTx = {type:'out', asset:q.from, amount:q.amt, fee:_feeN, _feeExact:true, timestamp:Math.floor(Date.now()/1000), txid:'pending'+Date.now(), confirmed:false, swapTo:q.to};
   W.transactions.unshift(_optTx);
+  _setPendTot(q.from, _owned(q.from).tot - q.amt - _feeN);
   W.balances[q.from] = Math.max(0, avail - q.amt - _feeN);
   try{save();}catch(e){} try{updBals();}catch(e){} try{renderRecentTxs();}catch(e){} try{renderAllTxs();}catch(e){}
   _syncAbort = true; clearTimeout(_nextSyncTimer);
@@ -6191,7 +5754,7 @@ async function _executeSwap(){
       _discardPrep();
       var _oiL = W.transactions.indexOf(_optTx);
       if(_oiL >= 0) W.transactions.splice(_oiL, 1);
-      W.balances[q.from] = avail;
+      W.balances[q.from] = avail; _setPendTot(q.from, null);
       try{save();}catch(_){} try{updBals();}catch(_){} try{renderRecentTxs();}catch(_){} try{renderAllTxs();}catch(_){}
       return;
     }
@@ -6234,7 +5797,7 @@ async function _executeSwap(){
       return;
     }
     var oi = W.transactions.indexOf(_optTx); if(oi >= 0) W.transactions.splice(oi, 1);
-    W.balances[q.from] = avail;
+    W.balances[q.from] = avail; _setPendTot(q.from, null);
     try{save();}catch(e2){} try{updBals();}catch(e2){} try{renderRecentTxs();}catch(e2){} try{renderAllTxs();}catch(e2){}
     var msg = (e && e.message) || 'Swap failed', low = msg.toLowerCase();
     if(low.includes('not enough') || low.includes('enough money') || low.includes('insufficient')){
