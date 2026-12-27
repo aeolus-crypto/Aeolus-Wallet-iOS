@@ -1,0 +1,2 @@
+// The app version, the only place it is set. Keep it equal to Android; CI checks that the page says the same.
+MARKETING_VERSION = 1.3.1

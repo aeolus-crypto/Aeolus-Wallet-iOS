@@ -93,6 +93,12 @@ public class AeolusShellPlugin: CAPPlugin, CAPBridgedPlugin {
             '#bnav{padding-bottom:calc(8px + ' + b + ')}' +
             '#page-home,#page-history,#page-settings,#page-node,#page-swap{bottom:0;padding-bottom:calc(56px + ' + b + ')}' +
             '#send-confirm-modal{padding-top:calc(24px + ' + t + ') !important;padding-bottom:calc(24px + ' + b + ') !important}' +
+            // confirm screen with the PIN pad: everything down to Cancel fits without scrolling
+            '@media (max-height:880px){#send-confirm-modal{padding-top:calc(10px + ' + t + ') !important;padding-bottom:calc(10px + ' + b + ') !important}' +
+            '#send-confirm-modal>div{padding:16px 22px !important}#sc-keypad{gap:8px}#sc-keypad .pk{padding:10px 0}#sc-keypad~button{margin-top:0 !important}}' +
+            '@media (max-height:700px){#send-confirm-modal>div{padding:10px 22px 4px !important}#sc-sub{margin-bottom:8px !important;line-height:1.3 !important}' +
+            '#sc-amt,#sc-fee-wrap,#sc-addr{margin-bottom:8px !important}#sc-addr{padding:6px 10px !important;line-height:1.35 !important}#sc-fee-wrap{padding:6px 11px !important}' +
+            '#sc-dots{margin:2px 0 8px !important}#sc-keypad{gap:6px}#sc-keypad .pk{padding:6px 0}#sc-status{margin-bottom:0 !important}#page-setup-pin .pk{padding:11px 0}}' +
             '#qr-scanner-modal,#wipe-confirm-modal,#cam-perm-modal{padding-top:' + t + ' !important;padding-bottom:' + b + ' !important}';
           (document.head || document.documentElement).appendChild(s);
           var note = document.getElementById('bgsync-note');
