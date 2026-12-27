@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import plistlib
+import re
 import zipfile
 
 REPO = "https://github.com/aeolus-crypto/Aeolus-Wallet-iOS"
@@ -32,6 +33,10 @@ def main():
     a = ap.parse_args()
 
     info = app_info_plist(a.ipa)
+    version = info["CFBundleShortVersionString"]
+    # SideStore would only offer a higher number, never a new build of the same one. See README.md.
+    if re.match(r"v?\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]+)?$", version):
+        raise SystemExit(f"version {version!r} needs the space at the end, or SideStore users don't get the update")
     data = open(a.ipa, "rb").read()
     privacy = {k: v for k, v in sorted(info.items()) if k.startswith("NS") and k.endswith("UsageDescription")}
 
@@ -57,7 +62,7 @@ def main():
             "category": "utilities",
             "screenshots": [],
             "versions": [{
-                "version": info["CFBundleShortVersionString"],
+                "version": version,
                 "buildVersion": str(info["CFBundleVersion"]),
                 "date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "localizedDescription": a.notes,
