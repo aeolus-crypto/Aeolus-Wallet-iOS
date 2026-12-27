@@ -205,7 +205,7 @@ jobs:
           M="$RUNNER_TEMP/cz" && mkdir -p "$M" && cp ios/Sources/CZephyrWallet/include/zephyr_wallet_ffi.h "$M/"
           echo 'module CZephyrWallet { header "zephyr_wallet_ffi.h" export * }' > "$M/module.modulemap"
           xcrun --sdk iphonesimulator swiftc -target arm64-apple-ios15.0-simulator -swift-version 5 -O -I "$M" \
-            ios/Sources/AeolusNative/Engine.swift tests/engine/main.swift \
+            ios/Sources/AeolusNative/Engine.swift ios/Sources/AeolusNative/CoinCombiner.swift tests/engine/main.swift \
             ios/Frameworks/ZephyrWalletFFI.xcframework/ios-arm64-simulator/libzephyr_wallet_ffi.a \
             -o "$RUNNER_TEMP/enginetest"
           UDID="$(xcrun simctl list devices available | sed -nE 's/.*iPhone.*\(([0-9A-F-]{36})\).*/\1/p' | tail -1)"

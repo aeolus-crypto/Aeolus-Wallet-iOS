@@ -32,6 +32,8 @@ check(view.count == 64, "view key")
 let bal = try w.balances()
 check((bal["total"] as? [String: Any])?["ZPH"] as? String == "0", "balances")
 check(try w.history().isEmpty, "empty history")
+check(try w.coins().isEmpty, "coin list")
+check(code { try w.freeze(String(repeating: "0", count: 64), false) } != 0, "an unknown coin can't be thawed")
 try w.ensureSubaddresses(3)
 let sub = try w.createSubaddress("shop")
 check((sub["minor"] as? NSNumber)?.intValue == 3 && (sub["address"] as? String)?.hasPrefix("ZEPHs") == true, "subaddress 3")
@@ -62,6 +64,64 @@ check(record("outgoing", fee: "1")["out"] != nil, "outgoing record")
 let c = record("conversion", height: NSNull(), fee: "1", conversion: ["to_asset": "ZPH", "amount_out": "80"])
 check(((c["in"] as? [[String: Any]])?.first?["asset"] as? String) == "ZPH" && c["inPool"] as? Bool == true, "pending swap record")
 check(record("failed", fee: "1")["failed"] as? Bool == true, "failed record")
+
+final class FakeCoins: JoinEngine {
+    var list: [(k: String, a: UInt64, spent: Bool, frozen: Bool)] = []
+    var picked: [String: [Int]] = [:], n = 0, failThaw = false, tooBig = 145
+    func coins() throws -> [[String: Any]] {
+        list.map { ["key_image": $0.k, "amount": String($0.a), "asset_type": "ZPH", "spent": $0.spent, "unlocked": true,
+                    "frozen": $0.frozen, "subaddr_index": ["major": 0, "minor": 0]] }
+    }
+    func freeze(_ k: String, _ on: Bool) throws {
+        if failThaw && !on { throw Engine.Failure(message: "locked", code: Engine.storage) }
+        for i in list.indices where list[i].k == k { list[i].frozen = on }
+    }
+    func prepareJoin(asset: String, amount: UInt64?) throws -> ZephyrEngine.Prepared {
+        let free = list.indices.filter { !list[$0].spent && !list[$0].frozen }.sorted { list[$0].a > list[$1].a }
+        var use: [Int] = [], sum: UInt64 = 0
+        if let amount {
+            if let one = free.last(where: { list[$0].a > amount }) { use = [one] }
+            else { for i in free { if sum > amount { break }; use.append(i); sum += list[i].a } }
+        } else { use = free }
+        if use.count >= tooBig { throw Engine.Failure(message: "transaction would be too big", code: 12) }
+        n += 1
+        picked["p\(n)"] = use
+        return ZephyrEngine.Prepared(id: "p\(n)", amount: 1, fee: UInt64(use.count) * 13_800_000, count: 1, inputs: use.count)
+    }
+    func discard(_ id: String) { picked[id] = nil }
+    func relay(_ id: String) -> [String] { for i in picked[id]! { list[i].spent = true }; return [id] }
+}
+let prefs = UserDefaults(suiteName: "combine-test-\(UUID().uuidString)")!
+func fakeWallet(_ small: Int) -> FakeCoins {
+    let f = FakeCoins()
+    for i in 0..<small { f.list.append((k: "s\(i)", a: 120_000_000_000 + UInt64(i * 7919 % 100) * 1_000_000_000, spent: false, frozen: false)) }
+    return f
+}
+let josef = fakeWallet(5000)
+for (i, a) in [500, 183, 14, 14, 3].enumerated() { josef.list.append((k: "b\(i)", a: UInt64(a) * 1_000_000_000_000, spent: false, frozen: false)) }
+let run = CoinCombiner(engine: josef, asset: "ZPH", prefs: prefs)
+var most = 0
+while try run.next() { most = max(most, run.current!.inputs); run.relayed(josef.relay(run.current!.id)) }
+print("     \(run.coins) coins, estimated \(run.batches) batches, used \(run.sent), up to \(most) coins each")
+check(run.coins == 5000 && run.joined == 5000 && run.sent <= run.batches + 1 && most <= 121, "5,000 small coins combined in batches")
+check(josef.list.suffix(5).allSatisfy { !$0.spent && !$0.frozen }, "big coins untouched and free")
+check(!prefs.bool(forKey: "aeolus.combine.frozen"), "no leftover flag")
+let few = CoinCombiner(engine: fakeWallet(30), asset: "ZPH", prefs: prefs)
+check(try few.next() && few.batches == 1 && few.current!.inputs == 30, "few coins go in one transaction")
+let one = CoinCombiner(engine: fakeWallet(1), asset: "ZPH", prefs: prefs)
+check(try !one.next(), "a single coin is left alone")
+let tight = fakeWallet(400)
+tight.tooBig = 70
+let half = CoinCombiner(engine: tight, asset: "ZPH", prefs: prefs)
+check(try half.next() && half.current!.inputs < 70, "smaller batches when a transaction would be too big")
+let cut = fakeWallet(300)
+cut.list.append((k: "big", a: 500_000_000_000_000, spent: false, frozen: false))
+cut.failThaw = true
+_ = try CoinCombiner(engine: cut, asset: "ZPH", prefs: prefs).next()
+check(cut.list.last!.frozen && prefs.bool(forKey: "aeolus.combine.frozen"), "a freeze that could not be undone is remembered")
+cut.failThaw = false
+try CoinCombiner.thawLeftovers(cut, prefs: prefs)
+check(!cut.list.last!.frozen && !prefs.bool(forKey: "aeolus.combine.frozen"), "and undone later")
 
 let node = "https://node.lateo.dev:443"
 do {

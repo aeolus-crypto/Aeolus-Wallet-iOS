@@ -56,7 +56,7 @@ final class ZephyrEngine: @unchecked Sendable {
         var amount: UInt64 = 0, fee: UInt64 = 0
         var amountOut: UInt64?          // conversions only
         var count = 1
-        var inputs = 0                  // coins spent, for a sweep; 0 = not reported
+        var inputs = 0                  // coins spent; 0 = not reported
     }
 
     private let handle: UInt64
@@ -222,6 +222,7 @@ final class ZephyrEngine: @unchecked Sendable {
                 p.amount = sum
             }
             p.fee = try Engine.atoms(s["fee"])
+            p.inputs = (s["inputs"] as? NSNumber)?.intValue ?? 0
         }
     }
 
@@ -259,6 +260,23 @@ final class ZephyrEngine: @unchecked Sendable {
             p.amountOut = try Engine.atoms(s["amount_out"])
             p.fee = try Engine.atoms(s["tx_fee"])
         }
+    }
+
+    /// Every coin the wallet received, spent ones included.
+    func coins() throws -> [[String: Any]] {
+        guard let t = try object("incoming_transfers")["transfers"] as? [[String: Any]] else {
+            throw Engine.Failure(message: "Unexpected answer from the wallet engine")
+        }
+        return t
+    }
+
+    /// A frozen coin is not spent and not counted in the balances. Saved in the wallet file.
+    func freeze(_ keyImage: String, _ on: Bool) throws { _ = try object(on ? "freeze" : "thaw", ["key_image": keyImage]) }
+
+    /// Sends coins back to this wallet's own address: `amount`, or everything unlocked when nil.
+    func prepareJoin(asset: String, amount: UInt64?) throws -> Prepared {
+        guard let amount else { return try prepareSweep(asset: asset, to: address, account: 0, subaddresses: []) }
+        return try prepareTransfer(asset: asset, to: [(address: address, amount: amount)], account: 0, subaddresses: [])
     }
 
     func discard(_ id: String) { _ = try? object("discard_prepared", ["prepared_id": id]) }

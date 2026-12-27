@@ -225,15 +225,21 @@ public enum AeolusBackground {
         let nc = NotificationCenter.default
         nc.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
             scheduleIfEnabled()
-            if BgState.enabled, BgState.alerts { KeepAlive.shared.start() }
+            if KeepAlive.shared.hold || (BgState.enabled && BgState.alerts) { KeepAlive.shared.start() }
         }
         nc.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { _ in
             KeepAlive.shared.stop()
         }
     }
 
+    /// After a combine: with Background Sync off, nothing else needs the app awake.
+    static func releaseKeepAlive() {
+        if !(BgState.enabled && BgState.alerts) { KeepAlive.shared.stop() }
+    }
+
     static func keepAliveRun(budget: TimeInterval) {
         guard BgState.enabled, BgState.alerts else {
+            if KeepAlive.shared.hold { return }
             KeepAlive.shared.stop(reason: "Background Sync off · stopped running in the background")
             return
         }
