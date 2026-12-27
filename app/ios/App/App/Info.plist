@@ -68,7 +68,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Aeolus uses the camera only to scan wallet address QR codes.</string>
 	<key>NSFaceIDUsageDescription</key>
-	<string>Aeolus uses Face ID to unlock your wallet.</string>
+	<string>Aeolus uses Face ID to unlock your wallet and confirm sends.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

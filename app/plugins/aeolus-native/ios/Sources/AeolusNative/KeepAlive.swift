@@ -42,8 +42,10 @@ final class KeepAlive: NSObject {
         q.async { [self] in
             defer { DispatchQueue.main.async { UIApplication.shared.endBackgroundTask(bgTask) } }
             guard !on else { return }
+            let bg = BgState.enabled && BgState.alerts, combining = hold
             guard play() else {
-                BgLog.add("could not keep running in the background (audio refused) · iOS wake-ups only")
+                BgLog.add("could not keep running in the background (audio refused)" + (bg ? " · iOS wake-ups only" : "")
+                          + (combining ? " · combine waits until the app is opened" : ""))
                 return
             }
             on = true
@@ -53,7 +55,8 @@ final class KeepAlive: NSObject {
             t.setEventHandler { AeolusBackground.keepAliveRun(budget: KeepAlive.runBudget) }
             t.resume()
             timer = t
-            BgLog.add("app minimized · keeping Background Sync running (check every \(Int(Self.interval)) s)", dedupe: true)
+            BgLog.add("app minimized" + (bg ? " · keeping Background Sync running (check every \(Int(Self.interval)) s)" : "")
+                      + (combining ? " · keeping the combine running" : ""), dedupe: true)
         }
     }
 

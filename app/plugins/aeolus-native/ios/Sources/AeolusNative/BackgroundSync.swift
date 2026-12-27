@@ -368,7 +368,12 @@ public enum AeolusBackground {
         }
     }
 
+    /// Own sends since the app started, so that one still unconfirmed when Background Sync is switched on is not
+    /// taken for a payment: the watch wallet only sees its change arrive. Wallet queue only.
+    private static var sessionOwn: [String] = []
+
     static func recordOwn(_ hashes: [String]) {
+        sessionOwn = PaymentFilter.rememberOwn(hashes, in: sessionOwn)
         guard BgState.enabled, !hashes.isEmpty else { return }
         BgState.own = PaymentFilter.rememberOwn(hashes, in: BgState.own)
     }
@@ -382,6 +387,14 @@ public enum AeolusBackground {
         WatchStore().wipe()
         BgState.seen = []
         BgState.own = []
+    }
+
+    /// After a rescan that rebuilds the wallet: the watch wallet is made again when the wallet opens.
+    static func resume(alerts: Bool) {
+        BgState.alerts = alerts
+        BgState.enabled = true
+        scheduleIfEnabled()
+        BgLog.add("wallet is being rebuilt · Background Sync stays on")
     }
 
     static func wipeAll() {
@@ -414,6 +427,7 @@ public enum AeolusBackground {
         store.wipeFiles(except: name)
         BgState.notifyFrom = Int64(clamping: tip)
         BgState.seen = []
+        BgState.own = PaymentFilter.rememberOwn(sessionOwn, in: BgState.own)
     }
 
     static func requestNotificationPermission() {
@@ -557,8 +571,11 @@ public enum AeolusBackground {
 
         var fresh: [String] = []
         var txCount = -1
-        if let txs = try? h.history() {
+        let combining = KeepAlive.shared.hold
+        if var txs = try? h.history() {
             txCount = txs.count
+            // A batch being sent right now is not in the own list yet and would look like a payment.
+            if combining { txs.removeAll { ($0["inPool"] as? Bool) == true } }
             fresh = PaymentFilter.newPayments(txs: txs, seen: BgState.seen, own: Set(BgState.own),
                                               notifyFrom: BgState.notifyFrom)
         }

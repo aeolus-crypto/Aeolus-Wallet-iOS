@@ -67,13 +67,20 @@ public class AeolusShellPlugin: CAPPlugin, CAPBridgedPlugin {
             sendBioSupported: function(){ return st.a; },
             needsPinUnlock: function(){ return !st.s; },
             copySensitive: function(t){ if (!t) return false; post({ cmd: 'copySensitive', text: String(t) }); return true; },
-            clearWalletCache: function(){ post({ cmd: 'clearWalletCache' }); },
+            // Deleting the wallet has removed the switch by now, a rescan has not.
+            clearWalletCache: function(){
+              var bg = false;
+              try{ bg = localStorage.getItem('zw_bg_sync2') === '1'; }catch(e){}
+              post({ cmd: 'clearWalletCache', bg: bg });
+              if (!bg) try{ window.loadSyncInterval(); }catch(e){}
+            },
             emailDebugLog: function(t){ post({ cmd: 'emailDebugLog', text: String(t || '') }); return true; },
             updateBalances: function(){}, updateSyncStatus: function(){}, updateTransactions: function(){}
           };
           window.AndroidSettings = { openAppSettings: function(){ post({ cmd: 'openAppSettings' }); } };
           window.__aeolusSetStored = function(s){ st.s = !!s; };
           window.__aeolusSetBio = function(a, e){ st.a = !!a; st.e = !!e; };
+          post({ cmd: 'pageLoaded' });
         })();
         """
     }
@@ -95,8 +102,29 @@ public class AeolusShellPlugin: CAPPlugin, CAPBridgedPlugin {
             '#send-confirm-modal{padding-top:calc(24px + ' + t + ') !important;padding-bottom:calc(24px + ' + b + ') !important}' +
             '#qr-scanner-modal,#wipe-confirm-modal,#cam-perm-modal{padding-top:' + t + ' !important;padding-bottom:' + b + ' !important}';
           (document.head || document.documentElement).appendChild(s);
-          var note = document.getElementById('bgsync-note');
-          if (note) note.textContent = 'Checks every minute while Aeolus is minimized. Don\u{2019}t swipe it away: after that, iOS only wakes it now and then. Keep Background App Refresh on.';
+          function words(){
+            var note = document.getElementById('bgsync-note');
+            if (note) note.textContent = 'Checks every minute while Aeolus is minimized. Don\u{2019}t swipe it away: after that, iOS only wakes it now and then. Keep Background App Refresh on.';
+            var up = window.updateBgSyncUI;
+            if (typeof up === 'function') {
+              window.updateBgSyncUI = function(){
+                up();
+                if (!window._bgSyncEnabled) return;
+                var on = window._payAlertsOn, a = document.getElementById('bgsync-sub'), b = document.getElementById('payalerts-sub');
+                if (a) a.textContent = on ? 'Checks for payments with the screen off · notifies you' : 'Paused while Payment Alerts is off';
+                if (b && !on) b.textContent = 'Off · nothing is checked in the background';
+              };
+              window.updateBgSyncUI();
+            }
+            var steps = document.querySelectorAll('#cam-perm-modal b');
+            if (steps.length === 4) {
+              var li = function(n, h){ return '<span style="color:var(--accent);font-weight:700">' + n + '.</span> ' + h; };
+              var bold = function(x){ return '<b style="color:var(--light)">' + x + '</b>'; };
+              steps[0].parentNode.innerHTML = li(1, 'Tap ' + bold('Open Settings') + ' below<br>') +
+                li(2, 'Turn on ' + bold('Camera') + '<br>') + li(3, 'Come back to Aeolus');
+            }
+          }
+          if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', words); else words();
         })();
         """
 
@@ -108,11 +136,12 @@ public class AeolusShellPlugin: CAPPlugin, CAPBridgedPlugin {
           var N = '\(name)';
           function fix(s){
             return s.replace(/Fingerprints changed on this phone/g, N + ' changed on this iPhone')
-                    .replace(/Fingerprint/g, N).replace(/fingerprint/g, N);
+                    .replace(/the fingerprint/g, N).replace(/Fingerprint/g, N).replace(/fingerprint/g, N);
           }
           function walk(n){
             if (n.nodeType === 3) {
-              var t = n.nodeValue;
+              var p = n.parentNode && n.parentNode.tagName, t = n.nodeValue;
+              if (p === 'SCRIPT' || p === 'STYLE') return;
               if (t && t.indexOf('ingerprint') >= 0) { var f = fix(t); if (f !== t) n.nodeValue = f; }
               return;
             }
@@ -123,6 +152,13 @@ public class AeolusShellPlugin: CAPPlugin, CAPBridgedPlugin {
             for (var c = n.firstChild; c; c = c.nextSibling) walk(c);
           }
           walk(document.body);
+          function icon(){
+            var ico = document.querySelector('#sc-bio svg');
+            if (ico && N === 'Face ID') ico.innerHTML = '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/>' +
+              '<path d="M9 9v1M15 9v1M12 9v4h-1M9 15.5c1.8 1.4 4.2 1.4 6 0"/>';
+          }
+          icon();
+          document.addEventListener('DOMContentLoaded', icon);
           new MutationObserver(function(ms){
             ms.forEach(function(m){
               if (m.type === 'characterData') walk(m.target);
@@ -138,6 +174,11 @@ public class AeolusShellPlugin: CAPPlugin, CAPBridgedPlugin {
               message.frameInfo.securityOrigin.protocol == bridge?.config.localURL.scheme,
               let body = message.body as? [String: Any], let cmd = body["cmd"] as? String else { return }
         switch cmd {
+        case "pageLoaded":
+            // The script's own values date from the app start; the page may have been reloaded since.
+            refreshBio()
+            bridge?.webView?.evaluateJavaScript(
+                "try{window.__aeolusSetStored(\(WalletStore().hasWallet))}catch(e){}", completionHandler: nil)
         case "setBiometricEnabled":
             Biometric.setEnabled((body["on"] as? Bool) ?? false)
             refreshBio()
@@ -161,7 +202,9 @@ public class AeolusShellPlugin: CAPPlugin, CAPBridgedPlugin {
                                               options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(60)])
             }
         case "clearWalletCache":
+            let keep = (body["bg"] as? Bool) == true && BgState.enabled, alerts = BgState.alerts
             ZephyrWalletPlugin.wipeFromNative()
+            if keep { AeolusBackground.resume(alerts: alerts) }
         case "emailDebugLog":
             emailDebugLog((body["text"] as? String) ?? "")
         case "openAppSettings":
@@ -210,7 +253,7 @@ public class AeolusShellPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc private func resignActive() { inactive = true; updateCover() }
-    @objc private func becomeActive() { inactive = false; updateCover() }
+    @objc private func becomeActive() { inactive = false; updateCover(); refreshBio() }
     @objc private func captureChanged() { updateCover() }
 
     private func updateCover() {
