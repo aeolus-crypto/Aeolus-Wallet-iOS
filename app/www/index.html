@@ -5017,6 +5017,7 @@ async function doRescan(fromZero){
   _fixTsRan = false;
   if(_canRebuild){
     try{ Android.clearWalletCache(); }catch(e){ console.warn('[RESCAN] clearWalletCache:', e && e.message); }
+    _cmbRun = null; _combineShow();
     W.wallet.restoreHeight = h;
     console.log('[RESCAN] fallback: stored wallet removed, rebuilding from the seed at block '+h+' (restoreHeight now '+W.wallet.restoreHeight+')');
   }
@@ -5116,6 +5117,7 @@ async function doWipe(opts){
   _pepperCache = null; _kdfCache = {};
   curWallet = null; _preGen = null;
   _sendPending = null; _swPending = null; _scAction = null;
+  _cmbPending = null; _cmbRun = null; _combineShow(); _swStatus('');
   _scPrep = null; _scPrepGen++; _sendMax = null;
   _nTxMeta = null; _nTxMetaAt = 0; _expandedTxids = {};
   _cpBuf = ''; _cpOld = ''; _cpFirst = ''; _cpPhase = 0; _cpBusy = false;
@@ -5252,6 +5254,7 @@ function onAppForeground(){
   var shouldLock = !!(_bgTime && elapsed >= threshold);
   _bgTime = 0;
   if(_lockTimer){ clearTimeout(_lockTimer); _lockTimer = null; }
+  if(_lockoutReadFailed) _loadLockout().then(initPinLockUI);   // started while the iPhone was locked: read it again
   if(shouldLock && W.wallet && W._hasPinSet){
     console.log('[LIFECYCLE] Background elapsed '+elapsed+'ms >= '+threshold+'ms — locking immediately');
     lockWallet();

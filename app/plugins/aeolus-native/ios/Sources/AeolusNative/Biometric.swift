@@ -71,6 +71,17 @@ enum Biometric {
         }
     }
 
+    /// "Use PIN" or Cancel was tapped, as opposed to a face or finger that did not match.
+    private static func usePin(_ e: CFError?) -> Bool {
+        guard let e else { return false }
+        let n = e as Error as NSError
+        switch n.domain {
+        case LAError.errorDomain: return n.code == LAError.Code.userCancel.rawValue || n.code == LAError.Code.userFallback.rawValue
+        case NSOSStatusErrorDomain: return n.code == Int(errSecUserCanceled)
+        default: return false
+        }
+    }
+
     static func prompt(reason: String = "Unlock Aeolus", _ done: @escaping (Outcome) -> Void) {
         let finish: (Outcome) -> Void = { o in DispatchQueue.main.async { done(o) } }
         guard enabled, available else { finish(.failed); return }
@@ -100,8 +111,12 @@ enum Biometric {
             _ = SecRandomCopyBytes(kSecRandomDefault, challenge.count, &challenge)
             let msg = Data(challenge) as CFData
             var err: Unmanaged<CFError>?
-            guard let sig = SecKeyCreateSignature(key, .ecdsaSignatureMessageX962SHA256, msg, &err),
-                  let pub = SecKeyCopyPublicKey(key),
+            // This call shows the Face ID prompt.
+            guard let sig = SecKeyCreateSignature(key, .ecdsaSignatureMessageX962SHA256, msg, &err) else {
+                finish(usePin(err?.takeRetainedValue()) ? .cancelled : .failed)
+                return
+            }
+            guard let pub = SecKeyCopyPublicKey(key),
                   SecKeyVerifySignature(pub, .ecdsaSignatureMessageX962SHA256, msg, sig, &err) else {
                 finish(.failed)
                 return

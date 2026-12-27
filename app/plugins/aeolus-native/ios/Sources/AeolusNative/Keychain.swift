@@ -5,7 +5,10 @@ struct Keychain {
     let service: String
     var accessible: CFString = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
 
-    func get(_ account: String) -> Data? {
+    func get(_ account: String) -> Data? { try? read(account) }
+
+    /// nil = there is no such item. Throws when it can't be read, e.g. while the phone is locked.
+    func read(_ account: String) throws -> Data? {
         let q: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -14,8 +17,10 @@ struct Keychain {
             kSecMatchLimit as String: kSecMatchLimitOne
         ]
         var out: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess else { return nil }
-        return out as? Data
+        let st = SecItemCopyMatching(q as CFDictionary, &out)
+        if st == errSecItemNotFound { return nil }
+        guard st == errSecSuccess, let d = out as? Data else { throw Engine.Failure(message: "keychain read failed") }
+        return d
     }
 
     func getString(_ account: String) -> String? {

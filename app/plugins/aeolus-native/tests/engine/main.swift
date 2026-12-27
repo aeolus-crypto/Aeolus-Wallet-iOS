@@ -122,6 +122,11 @@ check(cut.list.last!.frozen && prefs.bool(forKey: "aeolus.combine.frozen"), "a f
 cut.failThaw = false
 try CoinCombiner.thawLeftovers(cut, prefs: prefs)
 check(!cut.list.last!.frozen && !prefs.bool(forKey: "aeolus.combine.frozen"), "and undone later")
+func relayed(_ m: String, _ code: Int) -> Engine.Failure { ZephyrEngine.relayFailure(Engine.Failure(message: m, code: code)) }
+check(relayed("transaction ab was relayed, but recording that failed: disk", Engine.storage).uncertain, "sent but not saved is uncertain")
+check(relayed("Unexpected answer from the wallet engine", 0).uncertain, "an unreadable relay answer is uncertain")
+check(relayed("timeout", 16).message == "Broadcast status uncertain: timeout", "uncertain relays say so")
+check(!relayed("the daemon rejected it", 13).uncertain, "a refused relay is a plain failure")
 
 let node = "https://node.lateo.dev:443"
 do {

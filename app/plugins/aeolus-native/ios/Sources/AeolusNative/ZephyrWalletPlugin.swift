@@ -84,6 +84,8 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
         nc.addObserver(self, selector: #selector(willTerminate), name: UIApplication.willTerminateNotification, object: nil)
         nc.addObserver(self, selector: #selector(phoneLocked), name: UIApplication.protectedDataWillBecomeUnavailableNotification, object: nil)
         nc.addObserver(self, selector: #selector(phoneUnlocked), name: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil)
+        // in case the notice above was missed while the app was suspended
+        nc.addObserver(self, selector: #selector(phoneUnlocked), name: UIApplication.didBecomeActiveNotification, object: nil)
     }
 
     @objc private func willTerminate() {
@@ -198,7 +200,7 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
 
     private func syncWallet() throws -> [String: Any] {
         guard let w = wallet else { throw Engine.Failure(message: "No wallet") }
-        try useNode(w)
+        try useNode(w, forSync: true)
         while true {
             let r = try syncStep(w)
             let height = Self.num(r["synced_height"])
@@ -220,7 +222,7 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
                 return r
             } catch let e as Engine.Failure where e.code == Engine.daemon && !stopRequested && tries < 3 {
                 BgLog.add("node problem, trying again: \(Engine.message(e))")
-                try freshConnection(w, timeout: tries == 0 ? 90 : 180)
+                try freshConnection(w, timeout: tries == 0 ? 90 : 180, forSync: true)
                 tries += 1
                 Thread.sleep(forTimeInterval: Double(tries))
                 if stopRequested { throw e }
@@ -436,13 +438,19 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
                     AeolusBackground.recordOwn(hashes)
                     call.resolve(["txs": hashes.map { ["hash": $0] }])
                 } catch {
-                    if (error as? Engine.Failure)?.uncertain != true { w.discard(t.id) }
+                    if (error as? Engine.Failure)?.uncertain != true { w.discard(t.id) } else { recordUncertain(error) }
                     throw error
                 }
             } catch {
                 call.reject(Self.msg(error))
             }
         }
+    }
+
+    /// The transaction may still go through. Its change must not be announced as a payment.
+    private func recordUncertain(_ e: Error) {
+        let parts = Self.msg(e).components(separatedBy: CharacterSet(charactersIn: "0123456789abcdefABCDEF").inverted)
+        AeolusBackground.recordOwn(parts.filter { $0.count == 64 })
     }
 
     // MARK: Combine Coins. Confirmed once, then batch after batch on the wallet queue. Other wallet work gets its turn
@@ -457,8 +465,6 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
                 guard let w = wallet else { throw Engine.Failure(message: "No wallet") }
                 guard Self.v2.contains(asset) else { throw Engine.Failure(message: "Bad asset") }
                 if combine?.running == true { throw Engine.Failure(message: "Your coins are already being combined") }
-                combine?.drop()
-                combine = nil
                 clearPrepared()
                 try setNodeUrl(node)
                 try useNode(w)
@@ -489,6 +495,7 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
                 return
             }
             guard Date().timeIntervalSince(combineAt) <= Self.preparedTTL else {
+                clearPrepared()
                 call.reject("This review expired — tap Combine Coins again")
                 return
             }
@@ -523,13 +530,16 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
 
     /// Sends the batch that is ready, or builds the next one and sends it. Then queues itself again.
     private func combineStep(_ c: CoinCombiner) {
+        guard c.running else { return }     // ended meanwhile by endCombine()
         guard let w = wallet, c.engine === w, !wiped else { return combineEnd(c, "stopped") }
-        if combineStop && c.sent > 0 { c.drop(); return combineEnd(c, "stopped") }
+        if combineStop { c.drop(); return combineEnd(c, "stopped") }
         if sealed { return combineWait(c) }
         do {
             try useNode(w)
             if c.current == nil { _ = try busy { try c.next() } }
             guard let p = c.current else { return combineEnd(c, "done") }
+            // building takes minutes: the wallet may have been deleted meanwhile
+            if wiped { c.drop(); return combineEnd(c, "stopped") }
             if sealed { return combineWait(c) }
             let hashes = try w.relay(p.id)
             nodeUsedAt = Date()
@@ -541,6 +551,7 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
             let e = error as? Engine.Failure
             if e?.uncertain == true {
                 c.forget()
+                recordUncertain(error)
                 return combineEnd(c, "unsure", Self.msg(error))
             }
             c.drop()
@@ -561,6 +572,12 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
         if !sealed { combineWaiting = nil; walletQ.async { [self] in combineStep(c) } }
     }
 
+    /// Ends a run between two batches: the wallet is about to close or to be rescanned.
+    private func endCombine() {
+        combineWaiting = nil
+        if let c = combine, c.running { c.drop(); combineEnd(c, "stopped") }
+    }
+
     private func combineEnd(_ c: CoinCombiner, _ state: String, _ why: String = "") {
         c.running = false
         if combine === c { combine = nil }
@@ -572,6 +589,7 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     private func combineEvent(_ c: CoinCombiner, _ state: String, _ why: String = "") {
+        if wiped { return }     // the page may already show another wallet
         let hashes = (try? JSONSerialization.data(withJSONObject: c.hashes)).map { String(decoding: $0, as: UTF8.self) } ?? "[]"
         emit(["type": "combine", "state": state, "id": c.id, "asset": c.asset, "sent": c.sent, "batches": max(c.batches, c.sent),
               "joined": c.joined, "coins": c.coins, "fees": String(c.fees), "hashes": hashes, "message": why])
@@ -594,8 +612,9 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
                 guard let w = wallet else { throw Engine.Failure(message: "No wallet") }
                 clearPrepared()
                 NativeAuth.disarm()
+                endCombine()        // it would build on coins the rescan has not found again yet
                 stopRequested = false
-                try useNode(w)
+                try useNode(w, forSync: true)
                 BgLog.add("rescan requested from block \(height) (wallet start was \(w.restoreHeight))")
                 let at = try resetTo(height, w)
                 lastBalances = nil
@@ -634,6 +653,7 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
 
     private func clearPrepared() {
         if let p = prepared { wallet?.discard(p.id) }
+        if let c = combine, !c.running { c.drop(); combine = nil }      // reviewed, not started
         prepared = nil
         preparedAt = .distantPast
     }
@@ -750,19 +770,25 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     /// Picks the node, over a fresh connection when the last one was left idle.
-    private func useNode(_ w: ZephyrEngine) throws {
+    private func useNode(_ w: ZephyrEngine, forSync: Bool = false) throws {
         if nodeUrl.isEmpty { throw Engine.Failure(message: "No node configured") }
         do { try CoinCombiner.thawLeftovers(w) }
         catch { BgLog.add("combine: could not free the big coins yet: \(Engine.message(error))", dedupe: true) }
-        try w.setNode(nodeUrl, socks: try TorService.proxy(for: nodeUrl) { self.stopRequested })
+        try w.setNode(nodeUrl, socks: try socksProxy(forSync))
         if Date().timeIntervalSince(nodeUsedAt) > Self.nodeIdle {
-            try freshConnection(w, timeout: TorService.isOnion(URL(string: nodeUrl)?.host) ? 180 : 60)
+            try freshConnection(w, timeout: TorService.isOnion(URL(string: nodeUrl)?.host) ? 180 : 60, forSync: forSync)
         }
         nodeUsedAt = Date()
     }
 
-    private func freshConnection(_ w: ZephyrEngine, timeout: Int) throws {
-        try w.reconnect(nodeUrl, socks: try TorService.proxy(for: nodeUrl) { self.stopRequested }, timeout: timeout)
+    private func freshConnection(_ w: ZephyrEngine, timeout: Int, forSync: Bool = false) throws {
+        try w.reconnect(nodeUrl, socks: try socksProxy(forSync), timeout: timeout)
+        nodeUsedAt = Date()     // so useNode() keeps this connection and its longer timeout
+    }
+
+    /// The page stops the sync before every send, so only a sync gives up waiting for Tor because of that.
+    private func socksProxy(_ forSync: Bool) throws -> String? {
+        try TorService.proxy(for: nodeUrl) { self.wiped || (forSync && self.stopRequested) }
     }
 
     private func stopLive() {
@@ -848,9 +874,8 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     private func closeNow() {
+        endCombine()
         clearPrepared()
-        if let c = combineWaiting { combineWaiting = nil; combineEnd(c, "stopped") }
-        if combine?.running == false { combine = nil }
         let w = wallet
         wallet = nil
         liveLock.lock(); live = nil; liveLock.unlock()

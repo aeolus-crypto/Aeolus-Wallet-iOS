@@ -26,7 +26,8 @@ final class WalletStore {
 
     func vaultPassword() throws -> String {
         lock.lock(); defer { lock.unlock() }
-        if let pw = Self.keychain.getString("wallet_password"), !pw.isEmpty { return pw }
+        // Unreadable is not the same as missing: a new password would make the wallet file useless.
+        if let d = try Self.keychain.read("wallet_password"), !d.isEmpty { return String(decoding: d, as: UTF8.self) }
         var bytes = [UInt8](repeating: 0, count: 32)
         guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else {
             throw Engine.Failure(message: "no randomness")

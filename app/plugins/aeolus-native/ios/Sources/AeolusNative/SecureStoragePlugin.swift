@@ -25,7 +25,9 @@ public class SecureStoragePlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func getItem(_ call: CAPPluginCall) {
         guard let k = key(call) else { return }
-        guard let stored = Self.keychain.getString(k) else { call.resolve(); return }
+        let data: Data?
+        do { data = try Self.keychain.read(k) } catch { call.reject("Secure storage read failed"); return }
+        guard let stored = data.map({ String(decoding: $0, as: UTF8.self) }) else { call.resolve(); return }
         guard Self.wrapped.contains(k) else { call.resolve(["value": stored]); return }
         guard let v = PepperWrap.unwrap(stored, .web) else {
             call.reject("Secure storage read failed")
