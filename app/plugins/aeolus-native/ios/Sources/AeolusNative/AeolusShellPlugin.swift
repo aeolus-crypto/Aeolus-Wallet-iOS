@@ -210,7 +210,8 @@ public class AeolusShellPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc private func resignActive() { inactive = true; updateCover() }
-    @objc private func becomeActive() { inactive = false; updateCover() }
+    /// Face ID may have been allowed or blocked in iOS Settings meanwhile.
+    @objc private func becomeActive() { inactive = false; updateCover(); refreshBio() }
     @objc private func captureChanged() { updateCover() }
 
     private func updateCover() {

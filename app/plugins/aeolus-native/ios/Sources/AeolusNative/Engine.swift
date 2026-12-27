@@ -287,10 +287,14 @@ final class ZephyrEngine: @unchecked Sendable {
                 throw Engine.Failure(message: "Broadcast status uncertain: unexpected answer from the wallet engine", code: 16)
             }
             return h
-        } catch let e as Engine.Failure where e.uncertain {
-            throw Engine.Failure(message: e.message.hasPrefix("Broadcast status uncertain") ? e.message
-                                 : "Broadcast status uncertain: " + e.message, code: e.code)
-        }
+        } catch let e as Engine.Failure { throw Self.relayFailure(e) }
+    }
+
+    /// Also uncertain: sent but not saved (the phone was locked meanwhile), and an answer that makes no sense.
+    static func relayFailure(_ e: Engine.Failure) -> Engine.Failure {
+        guard e.uncertain || e.code == 0 || e.message.contains("was relayed") else { return e }
+        return Engine.Failure(message: e.message.hasPrefix("Broadcast status uncertain") ? e.message
+                              : "Broadcast status uncertain: " + e.message, code: e.uncertain ? e.code : 16)
     }
 
     // MARK: records
