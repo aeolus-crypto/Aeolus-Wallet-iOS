@@ -37,9 +37,9 @@ Free Apple IDs allow 3 sideloaded apps at once and 10 new app IDs per week.
 
 The version is set in `app/ios/version.xcconfig` and is the same as on Android. The build number is the CI run number.
 
-SideStore reads `1.3.1` as a semantic version and then only offers a higher one: not 1.3.1 to someone with the older
-1.3.41, and not a second build of 1.3.1. If it can't read the version that way, it offers whatever differs in version or
-build number. So CI puts a space after the version in the `.ipa` (`"1.3.1 "`). `source.json` takes it over from there,
+SideStore reads `1.3.2` as a semantic version and then only offers a higher one: not 1.3.2 to someone with the older
+1.3.41, and not a second build of 1.3.2. If it can't read the version that way, it offers whatever differs in version or
+build number. So CI puts a space after the version in the `.ipa` (`"1.3.2 "`). `source.json` takes it over from there,
 because SideStore and AltStore refuse an app whose version differs from the source. It only shows as
 a wider gap before the build number.
 

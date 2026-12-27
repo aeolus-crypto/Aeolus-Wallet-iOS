@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
-<title>Aeolus Wallet v1.3.1</title>
+<title>Aeolus Wallet v1.3.2</title>
 <meta name="theme-color" content="#080B14">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://api.frankfurter.dev https://open.er-api.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <script src="qrcode.min.js"></script>
@@ -602,7 +602,7 @@ textarea{resize:none;line-height:1.65}
     </div>
     <div class="sp3"></div>
     <div style="font-size:11px;color:var(--muted);text-align:center">Aeolus · ZPH · ZSD · ZRS · ZYS</div>
-    <div id="app-version" style="font-size:11px;color:var(--muted);text-align:center;margin-top:4px">Aeolus Wallet v1.3.1</div>
+    <div id="app-version" style="font-size:11px;color:var(--muted);text-align:center;margin-top:4px">Aeolus Wallet v1.3.2</div>
   </div>
 </div>
 <div class="page hidden" id="page-node">
@@ -1167,7 +1167,7 @@ function _redactTxids(s){
   console.error = function(){ _oE.apply(console,arguments);   cap('ERR',  arguments); };
 })();
 function _buildDebugLog(){
-  var info='=== Aeolus Wallet v1.3.1 Debug (Full) ===\n';
+  var info='=== Aeolus Wallet v1.3.2 Debug (Full) ===\n';
   info+='Time: '+new Date().toISOString()+'\n';
   info+='UA: '+navigator.userAgent.slice(0,150)+'\n';
   info+='Worker: '+(_useWorker?'YES':'NO')+'\n';
@@ -1188,7 +1188,7 @@ function _buildDebugLog(){
   }
   return info;
 }
-var AEOLUS_BUILD = 'v1.3.1 (2026-12-27, engine 0.9.5)';
+var AEOLUS_BUILD = 'v1.3.2 (2026-12-27, engine 0.9.5)';
 async function emailDebugLog(){
   var info = _buildDebugLog();
   var bgSection = '';
@@ -2476,9 +2476,16 @@ function _setPendTot(k, tot){
   var o = _pendTots(); if(tot == null) delete o[k]; else o[k] = {tot: Math.max(0, tot), ts: Date.now()};
   try{ localStorage.setItem(_PTOT_KEY, JSON.stringify(o)); }catch(e){}
 }
+// Combined coins on their way back to this wallet. The wallet leaves them out of its total until they are in a block.
+function _combineComing(k){
+  var m = _combineIndex(), sum = 0;
+  (W.transactions || []).forEach(function(t){ if(t && t.type === 'out' && t.asset === k && t.confirmed === false && !t.failed && m[t.txid]) sum += _numSafe(t.amount); });
+  return sum;
+}
 function _owned(k){
   var un = _numSafe(W.balances && W.balances[k]), tot = _nativeTot(k), nat = tot, p = _pendTots()[k], arr = 0;
   if(p && Date.now() - p.ts < 40*60*1000 && (W.transactions || []).some(function(t){ return t && t.type === 'out' && t.asset === k && t.confirmed === false && !t.failed; })) tot = Math.max(tot, _numSafe(p.tot));
+  tot = Math.max(tot, nat + _combineComing(k));
   _prunePendSwaps().forEach(function(x){
     var i = _numSafe(x.i); if(x.t !== k || !(i > 0)) return;
     if(nat < (x.b != null ? _numSafe(x.b) + 0.8*i : 0.8*i)) arr += i;
@@ -3335,7 +3342,7 @@ function _isUncertainRelayErr(e){
   var m = String((e && e.message) || e || '').toLowerCase();
   return m === 'timeout' || m.includes('timed out') || m.includes('timeout') ||
          m.includes('network') || m.includes('connection') || m.includes('reset') ||
-         m.includes('eof') || m.includes('broken pipe') || m.includes('uncertain');
+         m.includes('eof') || m.includes('broken pipe') || m.includes('uncertain') || m.includes('was relayed');   // sent, but not saved
 }
 async function _verifyPostRelayError(err, optTx, asset, amt, prep){
   try{
@@ -4978,6 +4985,7 @@ async function doRescan(fromZero){
   var label = h > 0 ? 'block ' + h.toLocaleString() : 'block 0';
   console.log('[RESCAN] requested from block ' + h + ' (typed "' + (inp ? inp.value : '') + '", fromZero=' + !!fromZero
     + ', wallet start ' + ((W.wallet && W.wallet.restoreHeight) || 0) + ', walletOpen=' + !!_walletOpen + ')');
+  if(_cmbRun){ toast('Your coins are being combined. Tap Stop on the Swap page first, then rescan.', 5000); return; }
   var _P = (typeof _zwPlugin === 'function') ? _zwPlugin() : null;
   if(_walletOpen && _P && typeof _P.rescanWallet === 'function'){
     if(await _nativeRescan(h, label)) return;
@@ -5688,6 +5696,7 @@ async function _executeCombine(){
   var q = _cmbPending; _cmbPending = null;
   var prep = q && q.prep; _scPrep = null;
   if(!prep || !prep.token || _swBusy || _sending || _locked) return;
+  _setPendTot(q.asset, _owned(q.asset).tot);          // keep showing it until the new coins are in a block
   try{
     var r = await _withTimeout(_zwPlugin().startCombine({token:prep.token}), 60000);
     console.log('[COMBINE] started ' + prep.coins + ' coins of ' + q.asset + ', about ' + prep.batches + ' batches');
@@ -5717,10 +5726,10 @@ function _onCombine(d){
   var tk = SW_ASSETS[d.asset].tk, hashes = []; try{ hashes = JSON.parse(d.hashes || '[]'); }catch(e){}
   console.log('[COMBINE] ' + d.state + ' batch ' + d.sent + '/' + d.batches + ' coins ' + d.joined + (d.message ? ' · ' + d.message : ''));
   if(d.state === 'unsure') hashes = hashes.concat(String(d.message || '').match(/\b[0-9a-f]{64}\b/g) || []);
-  if(hashes.length) _combineSet(d.id, hashes, d.joined);
+  if(hashes.length) _combineSet(d.id, hashes, d.state === 'unsure' && d.batches === 1 ? d.coins : d.joined);
   var c = _cmbRun && _cmbRun.id === d.id ? _cmbRun : (_cmbRun = {id:d.id, asset:d.asset, tot:_owned(d.asset).tot + fromAtoms(d.fees || '0')});
   c.sent = d.sent; c.batches = d.batches; c.joined = d.joined; c.coins = d.coins;
-  if(d.sent > 0) _setPendTot(d.asset, c.tot - fromAtoms(d.fees || '0'));
+  if(hashes.length) _setPendTot(d.asset, c.tot - fromAtoms(d.fees || '0'));
   if(d.state === 'batch') _combineShow();
   else {
     _cmbRun = null; _combineShow();
