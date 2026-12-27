@@ -273,6 +273,9 @@ final class ZephyrEngine: @unchecked Sendable {
     /// A frozen coin is not spent and not counted in the balances. Saved in the wallet file.
     func freeze(_ keyImage: String, _ on: Bool) throws { _ = try object(on ? "freeze" : "thaw", ["key_image": keyImage]) }
 
+    /// Frees the coins of a sent transaction that the node did not take.
+    func abandon(_ txid: String) throws { _ = try object("abandon_pending_transfer", ["txid": txid]) }
+
     /// Sends coins back to this wallet's own address: `amount`, or everything unlocked when nil.
     func prepareJoin(asset: String, amount: UInt64?) throws -> Prepared {
         guard let amount else { return try prepareSweep(asset: asset, to: address, account: 0, subaddresses: []) }

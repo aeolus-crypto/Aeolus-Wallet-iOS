@@ -438,7 +438,7 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
                     AeolusBackground.recordOwn(hashes)
                     call.resolve(["txs": hashes.map { ["hash": $0] }])
                 } catch {
-                    if (error as? Engine.Failure)?.uncertain != true { w.discard(t.id) } else { recordUncertain(error) }
+                    if (error as? Engine.Failure)?.uncertain != true { w.discard(t.id) } else { recordUncertain(Self.msg(error)) }
                     throw error
                 }
             } catch {
@@ -448,8 +448,8 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     /// The transaction may still go through. Its change must not be announced as a payment.
-    private func recordUncertain(_ e: Error) {
-        let parts = Self.msg(e).components(separatedBy: CharacterSet(charactersIn: "0123456789abcdefABCDEF").inverted)
+    private func recordUncertain(_ why: String) {
+        let parts = why.components(separatedBy: CharacterSet(charactersIn: "0123456789abcdefABCDEF").inverted)
         AeolusBackground.recordOwn(parts.filter { $0.count == 64 })
     }
 
@@ -532,6 +532,7 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
     private func combineStep(_ c: CoinCombiner) {
         guard c.running else { return }     // ended meanwhile by endCombine()
         guard let w = wallet, c.engine === w, !wiped else { return combineEnd(c, "stopped") }
+        if let why = c.refusal, combineStop || !sealed { return combineUncertain(c, why) }
         if combineStop { c.drop(); return combineEnd(c, "stopped") }
         if sealed { return combineWait(c) }
         do {
@@ -549,11 +550,7 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
             combineEvent(c, "batch")
         } catch {
             let e = error as? Engine.Failure
-            if e?.uncertain == true {
-                c.forget()
-                recordUncertain(error)
-                return combineEnd(c, "unsure", Self.msg(error))
-            }
+            if e?.uncertain == true { return combineUncertain(c, Self.msg(error)) }
             c.drop()
             if sealed { return combineWait(c) }
             c.failures += 1
@@ -563,6 +560,26 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
             Thread.sleep(forTimeInterval: Double(3 * c.failures))
         }
         walletQ.async { [self] in combineStep(c) }
+    }
+
+    /// A batch the node refused is made again, smaller. Any other uncertain one may still go through and ends the run.
+    private func combineUncertain(_ c: CoinCombiner, _ why: String) {
+        do {
+            if try c.refused(why) {
+                BgLog.add("combine: node refused the batch, making smaller ones")
+                walletQ.async { [self] in combineStep(c) }
+                return
+            }
+        } catch let e as CoinCombiner.TooFew {
+            return combineEnd(c, "error", Self.msg(e))
+        } catch {
+            // the wallet file can't be written now: free the coins after unlocking
+            if sealed && !combineStop { c.refusal = why; return combineWait(c) }
+            BgLog.add("combine: could not free the refused coins: \(Engine.message(error))")
+        }
+        c.forget()
+        recordUncertain(why)
+        combineEnd(c, "unsure", why)
     }
 
     private func combineWait(_ c: CoinCombiner) {
@@ -575,7 +592,11 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
     /// Ends a run between two batches: the wallet is about to close or to be rescanned.
     private func endCombine() {
         combineWaiting = nil
-        if let c = combine, c.running { c.drop(); combineEnd(c, "stopped") }
+        if let c = combine, c.running {
+            if let why = c.refusal { _ = try? c.refused(why) }
+            c.drop()
+            combineEnd(c, "stopped")
+        }
     }
 
     private func combineEnd(_ c: CoinCombiner, _ state: String, _ why: String = "") {
@@ -590,9 +611,12 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
 
     private func combineEvent(_ c: CoinCombiner, _ state: String, _ why: String = "") {
         if wiped { return }     // the page may already show another wallet
-        let hashes = (try? JSONSerialization.data(withJSONObject: c.hashes)).map { String(decoding: $0, as: UTF8.self) } ?? "[]"
+        func json(_ ids: [String]) -> String {
+            (try? JSONSerialization.data(withJSONObject: ids)).map { String(decoding: $0, as: UTF8.self) } ?? "[]"
+        }
         emit(["type": "combine", "state": state, "id": c.id, "asset": c.asset, "sent": c.sent, "batches": max(c.batches, c.sent),
-              "joined": c.joined, "coins": c.coins, "fees": String(c.fees), "hashes": hashes, "message": why])
+              "joined": c.joined, "coins": c.coins, "fees": String(c.fees), "hashes": json(c.hashes),
+              "refused": json(c.refusals), "message": why])
     }
 
     @objc func discardPrepared(_ call: CAPPluginCall) {

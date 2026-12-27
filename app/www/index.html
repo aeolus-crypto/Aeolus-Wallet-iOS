@@ -79,6 +79,7 @@ input[type=number]{-moz-appearance:textfield}
 .sw-combine:disabled{opacity:0.6}
 .sw-prev:active{transform:scale(0.97);opacity:0.9}
 .sw-prev:disabled{opacity:0.6}
+@media (max-height:700px){#sc-sub,#sc-dots{margin-bottom:6px!important}}
 @media (max-height:780px){#page-swap{--swh:35px;--swg:4px}#page-swap .ph{padding-top:30px}.sw-lbl{font-size:11.5px;margin-bottom:2px}.sw-row{font-size:11.5px;padding:0}.sw-box{padding:4px 12px}#page-swap input,.sw-txt{font-size:14px}}
 @supports (container-type:size){
 .sw-body{container-type:size}
@@ -2479,7 +2480,7 @@ function _setPendTot(k, tot){
 // Combined coins on their way back to this wallet. The wallet leaves them out of its total until they are in a block.
 function _combineComing(k){
   var m = _combineIndex(), sum = 0;
-  (W.transactions || []).forEach(function(t){ if(t && t.type === 'out' && t.asset === k && t.confirmed === false && !t.failed && m[t.txid]) sum += _numSafe(t.amount); });
+  (W.transactions || []).forEach(function(t){ if(t && t.type === 'out' && t.asset === k && t.confirmed === false && !t.failed && m[t.txid] && !m[t.txid].x) sum += _numSafe(t.amount); });
   return sum;
 }
 function _owned(k){
@@ -4528,7 +4529,7 @@ function renderRecentTxs(){
   expireStalePending();
   const el=document.getElementById('recent-txs');if(!el)return;
   if(!Array.isArray(W.transactions)) W.transactions=[];
-  const txs=_histItems().slice(0,1);
+  const txs=_histItems().filter(function(t){ return t.kind !== 'combine'; }).slice(0,1);
   const emptyMsg = W.scanHeight > 0 ? '<div style="font-size:13px;color:var(--muted);text-align:center;padding:24px 0">No transactions found</div>' : '<div style="font-size:13px;color:var(--muted);text-align:center;padding:24px 0">Sync wallet to see transactions</div>';
   el.innerHTML=txs.length?txs.map(function(it){
     if(it.kind === 'combine') return combineRow(it, false);
@@ -4568,7 +4569,9 @@ function changeTxPage(dir) {
   var scroll = document.querySelector('#page-history .scroll');
   if(scroll) scroll.scrollTop = 0;
 }
-var _hMain = 'all', _hSub = null;
+var _hMain = 'all', _hSub = null, _hBad = false;
+function _badCombine(t){ return t.kind === 'combine' && t.status === 'failed'; }      // nothing happened: only listed after "Show failed"
+function histBad(){ _hBad = !_hBad; renderAllTxs(); }
 function _histTk(a){ return a === 'ZPH' ? 'ZPH' : a; }
 function _histItems(){
   if(!Array.isArray(W.transactions)) W.transactions = [];
@@ -4597,9 +4600,10 @@ function _histItems(){
   return items;
 }
 function getFilteredTxs() {
-  var items = _histItems();
+  var items = _histItems(), cmb = _hMain === 'type' && _hSub === 'combine';
+  items = items.filter(function(t){ return cmb ? t.kind === 'combine' && (_hBad || !_badCombine(t)) : t.kind !== 'combine'; });      // combines have their own list
   if(_hMain === 'swap') items = items.filter(function(t){ return t.kind === 'swap'; });
-  else if(_hMain === 'type') items = items.filter(function(t){ return t.kind !== 'swap' && t.kind !== 'combine' && (!_hSub || t.type === _hSub); });
+  else if(_hMain === 'type' && !cmb) items = items.filter(function(t){ return t.kind !== 'swap' && t.kind !== 'combine' && (!_hSub || t.type === _hSub); });
   else if(_hMain === 'asset' && _hSub) items = items.filter(function(t){
     return t.kind === 'swap' ? (t.from === _hSub || t.to === _hSub) : t.asset === _hSub;
   });
@@ -4626,11 +4630,11 @@ function histMain(m){
   else { _hMain = m; _hSub = null; }
   _histRenderFilters(); _txPage = 0; renderAllTxs();
 }
-function histSub(v){ _hSub = (_hSub === v) ? null : v; _histRenderFilters(); _txPage = 0; renderAllTxs(); }
+function histSub(v){ _hBad = false; _hSub = (_hSub === v) ? null : v; _histRenderFilters(); _txPage = 0; renderAllTxs(); }
 function _histRenderFilters(){
   ['all','type','asset','swap'].forEach(function(m){ var b = document.getElementById('hf-'+m); if(b) b.classList.toggle('on', _hMain === m); });
   var box = document.getElementById('hf-sub'); if(!box) return;
-  var opts = _hMain === 'type' ? [['out','Sent',1],['in','Received',1]]
+  var opts = _hMain === 'type' ? [['out','Sent',1],['in','Received',1],['combine','Combine',1]]
            : _hMain === 'asset' ? [['ZPH','ZPH',3],['ZSD','ZSD',3],['ZRS','ZRS',3],['ZYS','ZYS',3]] : [];
   box.innerHTML = opts.map(function(o){
     return '<button class="hf-pill'+(o[2]===3?' fill':(o[2]?' wide':''))+(_hSub===o[0]?' on':'')+'" onclick="histSub(\''+o[0]+'\')">'+o[1]+'</button>';
@@ -4696,6 +4700,8 @@ function renderAllTxs(){
   el.innerHTML = pageTxs.length
     ? pageTxs.map(_histRow).join('') + renderPagination(txs.length, _txPage)
     : '<div style="font-size:13px;color:var(--muted);text-align:center;padding:40px 0">No transactions</div>';
+  var bad = _hMain === 'type' && _hSub === 'combine' && _txPage === totalPages - 1 ? _histItems().filter(_badCombine).length : 0;
+  if(bad) el.innerHTML += '<div onclick="histBad()" style="font-size:11px;color:var(--muted);text-align:center;padding:22px 0;cursor:pointer">' + (_hBad ? 'Hide failed' : 'Show failed (' + bad + ')') + '</div>';
   el.querySelectorAll('.tr[data-txid]').forEach(function(r){
     var tid = r.getAttribute('data-txid');
     if(tid && _expandedTxids[tid]){ var d = r.querySelector('.tx-detail'); if(d) d.style.display='block'; }
@@ -5612,33 +5618,37 @@ async function swPreview(){
 }
 var _cmbPending = null, _cmbRun = null, _COMBINE_KEY = 'zw_combines';
 function _combineList(){ try{ var a = JSON.parse(localStorage.getItem(_COMBINE_KEY) || '[]'); return Array.isArray(a) ? a.filter(function(g){ return g && Array.isArray(g.h); }) : []; }catch(e){ return []; } }
-function _combineSet(id, hashes, coins){ try{ localStorage.setItem(_COMBINE_KEY, JSON.stringify(_combineList().filter(function(g){ return g.id !== id; }).concat([{id:id, h:hashes, n:coins || 0}]).slice(-100))); }catch(e){} }
+function _combineSet(id, hashes, coins, refused){ try{ localStorage.setItem(_COMBINE_KEY, JSON.stringify(_combineList().filter(function(g){ return g.id !== id; }).concat([refused ? {id:id, h:hashes, n:0, x:1} : {id:id, h:hashes, n:coins || 0}]).slice(-100))); }catch(e){} }
 function _combineIndex(){ var m = {}; _combineList().forEach(function(g){ g.h.forEach(function(h){ m[h] = g; }); }); return m; }
 function _combineItem(g, txs){
   var rows = txs.filter(function(t){ return t && t.type === 'out' && g.h.indexOf(t.txid) >= 0; });
   if(!rows.length) return null;
-  var failed = rows.filter(function(t){ return t.failed; }).length;
+  var failed = g.x ? rows.length : rows.filter(function(t){ return t.failed; }).length;
+  var ok = failed && failed < rows.length ? rows.filter(function(t){ return !t.failed; }) : rows;   // failed ones moved nothing
   return {kind:'combine', type:'out', asset:rows[0].asset, coins:Number(g.n) || 0, ids:rows.map(function(t){ return String(t.txid); }),
-          amount:rows.reduce(function(a,t){ return a + (Number(t.amount) || 0); }, 0), fee:rows.reduce(function(a,t){ return a + (Number(t.fee) || 0); }, 0),
+          amount:ok.reduce(function(a,t){ return a + (Number(t.amount) || 0); }, 0), fee:ok.reduce(function(a,t){ return a + (Number(t.fee) || 0); }, 0),
           txid:rows.map(function(t){ return t.txid; }).join(' '), height:Math.max.apply(null, rows.map(function(t){ return Number(t.height) || 0; })),
           timestamp:Math.max.apply(null, rows.map(function(t){ return Number(t.timestamp) || 0; })),
-          status: rows.some(function(t){ return !t.failed && t.confirmed === false; }) ? 'pending' : (failed === rows.length ? 'failed' : (failed ? 'partial' : 'done'))};
+          status: !g.x && rows.some(function(t){ return !t.failed && t.confirmed === false; }) ? 'pending' : (failed === rows.length ? 'failed' : (failed ? 'partial' : 'done'))};
 }
 function combineRow(it, expandable){
   var sym = htmlEsc(it.asset), color = ASSET_COLOR[it.asset] || 'var(--accent)', bg = ASSET_BG[it.asset] || 'rgba(99,72,255,0.18)', hide = _balHidden();
-  var tag = {pending:['PENDING','rgba(251,191,36,0.2)','var(--yellow)'], failed:['FAILED','rgba(255,75,75,0.2)','var(--coral)'], partial:['PART FAILED','rgba(255,75,75,0.2)','var(--coral)']}[it.status];
+  var bad = it.status === 'failed';
+  var tag = {pending:['PENDING','rgba(251,191,36,0.2)','var(--yellow)'], partial:['PART FAILED','rgba(255,75,75,0.2)','var(--coral)']}[it.status];
   var badge = tag ? '<span style="font-size:9px;background:' + tag[1] + ';color:' + tag[2] + ';border-radius:4px;padding:1px 5px;margin-left:6px;font-weight:700">' + tag[0] + '</span>' : '';
-  var what = it.coins > 0 ? it.coins.toLocaleString() + ' coins → ' + it.ids.length : 'Coins joined';
+  var what = bad ? '' : it.coins > 0 ? it.coins.toLocaleString() + ' coins → ' + it.ids.length : 'Coins joined';
   var main = '<div style="display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;padding:14px 0">' +
     '<div class="ti" style="background:' + bg + '"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="2.4"><path d="M5 3v4a5 5 0 0 0 5 5h9"/><path d="M5 21v-4a5 5 0 0 1 5-5"/><polyline points="15 8 19 12 15 16"/></svg></div>' +
-    '<div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:700;display:flex;align-items:center">Combined <span style="color:' + color + ';margin-left:5px">' + sym + '</span>' + badge + '</div>' +
-    '<div style="font-size:12px;margin-top:3px">' + what + '</div>' +
+    '<div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:700;display:flex;align-items:center">' + (bad ? 'Failed combine' : 'Combined') + ' <span style="color:' + color + ';margin-left:5px">' + sym + '</span>' + badge + '</div>' +
+    (what ? '<div style="font-size:12px;margin-top:3px">' + what + '</div>' : '') +
     '<div style="font-size:10px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + _fmtDateTime(it.timestamp) + '</div></div>' +
-    '<div style="text-align:right;flex-shrink:0"><div style="font-size:11px;color:var(--muted)">Fee</div>' +
-    '<div style="font-size:13px;font-weight:700;font-family:var(--mono);margin-top:2px">' + (hide ? '••••' : it.fee.toFixed(6)) + '</div></div></div>';
+    (bad ? '' : '<div style="text-align:right;flex-shrink:0"><div style="font-size:11px;color:var(--muted)">Fee</div>' +
+    '<div style="font-size:13px;font-weight:700;font-family:var(--mono);margin-top:2px">' + (hide ? '••••' : it.fee.toFixed(6)) + '</div></div>') + '</div>';
   if(!expandable) return '<div class="tr" style="flex-direction:column;align-items:stretch;gap:0;padding:0">' + main + '</div>';
   function lbl(t){ return '<div style="font-size:10px;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:0.5px">' + t + '</div>'; }
   var ids = it.ids.map(function(h){ return String(h).replace(/[^a-zA-Z0-9]/g, ''); });
+  if(bad) return '<div class="tr" data-txid="' + ids[0] + '" onclick="expandTx(this)" style="flex-direction:column;align-items:stretch;gap:0;padding:0;cursor:pointer">' + main +
+    '<div class="tx-detail" style="display:none;background:var(--dim);border-radius:12px;padding:12px 14px;margin:0 0 14px;font-size:13px">Nothing was spent. No fee was used.</div></div>';
   var box = '<div class="tx-detail" style="display:none;background:var(--dim);border-radius:12px;padding:12px 14px 14px;margin:0 0 14px">' +
     lbl('Stayed in your wallet') + '<div style="font-size:12px;font-family:var(--mono);margin-bottom:10px">' + (hide ? '••••••' : it.amount.toFixed(6)) + ' ' + sym + '</div>' +
     lbl(ids.length > 1 ? ids.length + ' TX IDs' : 'TX ID') + '<div style="font-size:11px;font-family:var(--mono);word-break:break-all;margin-bottom:10px;line-height:1.5">' + ids.join('<br>') + '</div>' +
@@ -5684,8 +5694,8 @@ async function swCombine(){
     var many = pr.batches > 1, all = many ? pr.fee * BigInt(pr.coins) / BigInt(pr.inputs) : pr.fee;
     setText('sc-amt', pr.coins.toLocaleString() + ' coins → ' + (many ? 'about ' + pr.batches : pr.count));
     _scFeeRows((many ? '≈ ' : '') + _atomsFmt(all) + ' ' + tk, many ? 'about ' + pr.batches : (_balHidden() ? '••••••' : _atomsFmt(pr.amount) + ' ' + tk), many ? 'Batches' : 'You keep');
-    if(many) setText('sc-fee-label', 'Network fee (total)');
-    _scSetStatus(many ? 'You confirm once. It then runs by itself. Locking your iPhone pauses it.' : '', 'var(--muted)');
+    setText('sc-fee-label', many ? 'Network fee (total)' : 'Network fee');
+    _scSetStatus((many ? 'You confirm once. It then runs by itself. Locking your iPhone pauses it. ' : '') + 'The fee may be slightly higher if smaller batches are needed.', 'var(--muted)');
   }catch(e){
     if(_cmbPending !== q) return;
     _scFeeRows('—', '—', 'You keep');
@@ -5726,6 +5736,8 @@ function _onCombine(d){
   var tk = SW_ASSETS[d.asset].tk, hashes = []; try{ hashes = JSON.parse(d.hashes || '[]'); }catch(e){}
   console.log('[COMBINE] ' + d.state + ' batch ' + d.sent + '/' + d.batches + ' coins ' + d.joined + (d.message ? ' · ' + d.message : ''));
   if(d.state === 'unsure') hashes = hashes.concat(String(d.message || '').match(/\b[0-9a-f]{64}\b/g) || []);
+  var no = []; try{ no = JSON.parse(d.refused || '[]'); }catch(e){}
+  if(no.length) _combineSet(d.id + '-x', no, 0, true);          // tries the node refused: one "Failed combine" row
   if(hashes.length) _combineSet(d.id, hashes, d.state === 'unsure' && d.batches === 1 ? d.coins : d.joined);
   var c = _cmbRun && _cmbRun.id === d.id ? _cmbRun : (_cmbRun = {id:d.id, asset:d.asset, tot:_owned(d.asset).tot + fromAtoms(d.fees || '0')});
   c.sent = d.sent; c.batches = d.batches; c.joined = d.joined; c.coins = d.coins;

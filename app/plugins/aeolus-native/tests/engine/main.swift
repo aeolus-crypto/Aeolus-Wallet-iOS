@@ -68,6 +68,7 @@ check(record("failed", fee: "1")["failed"] as? Bool == true, "failed record")
 final class FakeCoins: JoinEngine {
     var list: [(k: String, a: UInt64, spent: Bool, frozen: Bool)] = []
     var picked: [String: [Int]] = [:], n = 0, failThaw = false, tooBig = 145
+    var takes = Int.max, reserved: [String: [Int]] = [:]     // the node refuses more coins than this in one transaction
     func coins() throws -> [[String: Any]] {
         list.map { ["key_image": $0.k, "amount": String($0.a), "asset_type": "ZPH", "spent": $0.spent, "unlocked": true,
                     "frozen": $0.frozen, "subaddr_index": ["major": 0, "minor": 0]] }
@@ -89,7 +90,19 @@ final class FakeCoins: JoinEngine {
         return ZephyrEngine.Prepared(id: "p\(n)", amount: 1, fee: UInt64(use.count) * 13_800_000, count: 1, inputs: use.count)
     }
     func discard(_ id: String) { picked[id] = nil }
-    func relay(_ id: String) -> [String] { for i in picked[id]! { list[i].spent = true }; return [id] }
+    func relay(_ id: String) throws -> [String] {
+        let use = picked[id]!
+        for i in use { list[i].spent = true }
+        if use.count <= takes { return [id] }
+        let hash = String(repeating: "a", count: 60) + String(1000 + n)
+        reserved[hash] = use
+        throw Engine.Failure(message: "Broadcast status uncertain: the relay of \(hash) is uncertain (Sanity check failed)", code: 16)
+    }
+    func abandon(_ txid: String) throws {
+        if failThaw { throw Engine.Failure(message: "locked", code: Engine.storage) }
+        guard let use = reserved.removeValue(forKey: txid) else { throw Engine.Failure(message: "unknown transaction", code: 8) }
+        for i in use { list[i].spent = false }
+    }
 }
 let prefs = UserDefaults(suiteName: "combine-test-\(UUID().uuidString)")!
 func fakeWallet(_ small: Int) -> FakeCoins {
@@ -101,7 +114,7 @@ let josef = fakeWallet(5000)
 for (i, a) in [500, 183, 14, 14, 3].enumerated() { josef.list.append((k: "b\(i)", a: UInt64(a) * 1_000_000_000_000, spent: false, frozen: false)) }
 let run = CoinCombiner(engine: josef, asset: "ZPH", prefs: prefs)
 var most = 0
-while try run.next() { most = max(most, run.current!.inputs); run.relayed(josef.relay(run.current!.id)) }
+while try run.next() { most = max(most, run.current!.inputs); run.relayed(try josef.relay(run.current!.id)) }
 print("     \(run.coins) coins, estimated \(run.batches) batches, used \(run.sent), up to \(most) coins each")
 check(run.coins == 5000 && run.joined == 5000 && run.sent <= run.batches + 1 && most <= 121, "5,000 small coins combined in batches")
 check(josef.list.suffix(5).allSatisfy { !$0.spent && !$0.frozen }, "big coins untouched and free")
@@ -122,6 +135,54 @@ check(cut.list.last!.frozen && prefs.bool(forKey: "aeolus.combine.frozen"), "a f
 cut.failThaw = false
 try CoinCombiner.thawLeftovers(cut, prefs: prefs)
 check(!cut.list.last!.frozen && !prefs.bool(forKey: "aeolus.combine.frozen"), "and undone later")
+
+/// Runs a whole combine the way combineStep does. `sizes` holds the coins of every batch that was sent.
+func play(_ f: FakeCoins) throws -> (run: CoinCombiner, sizes: [Int], tooFew: Bool) {
+    let c = CoinCombiner(engine: f, asset: "ZPH", prefs: prefs)
+    var sizes: [Int] = []
+    while try c.next() {
+        let p = c.current!
+        do {
+            c.relayed(try f.relay(p.id))
+            sizes.append(p.inputs)
+        } catch let e as Engine.Failure {
+            do { if try !c.refused(e.message) { throw e } }
+            catch is CoinCombiner.TooFew { return (c, sizes, true) }
+        }
+    }
+    return (c, sizes, false)
+}
+func uneven(_ takes: Int) -> FakeCoins {
+    let f = FakeCoins()
+    f.takes = takes
+    for (i, a) in [7198, 6307, 1000, 208, 20, 9.6, 3.1, 3.2, 1.5, 1].enumerated() {
+        f.list.append((k: "u\(i)", a: UInt64((a * 10).rounded()) * 100_000_000_000, spent: false, frozen: false))
+    }
+    return f
+}
+for (takes, want, tries) in [(5, [4, 5], 1), (2, [2, 2, 2, 2, 2], 2)] {
+    let f = uneven(takes), x = try play(f)
+    check(!x.tooFew && x.sizes == want && x.run.refusals.count == tries && x.run.joined == want.reduce(0, +) && x.run.batches == x.run.sent,
+          "node takes \(takes) coins: batches \(x.sizes), \(x.run.refusals.count) refused")
+    check(f.reserved.isEmpty && f.list.filter { !$0.spent }.count == 10 - x.run.joined, "no coin left reserved")
+}
+let never = uneven(0), nx = try play(never)
+check(nx.tooFew && nx.sizes.isEmpty && nx.run.refusals.count == 5 && nx.run.current == nil, "node takes none: stops after three tries with two coins")
+check(never.reserved.isEmpty && never.list.allSatisfy { !$0.spent }, "and every coin is free again")
+let many = fakeWallet(300)
+many.takes = 60
+let mx = try play(many)
+check(!mx.tooFew && mx.run.joined == 300 && mx.sizes.allSatisfy { $0 <= 60 } && mx.run.refusals.count == 1 && many.reserved.isEmpty,
+      "300 coins, node takes 60: batches \(mx.sizes)")
+let held = uneven(5), hc = CoinCombiner(engine: held, asset: "ZPH", prefs: prefs)
+_ = try hc.next()
+check(try !hc.refused("Broadcast status uncertain: timeout") && hc.current != nil, "another uncertain relay is not a refusal")
+var refusal = ""
+do { _ = try held.relay(hc.current!.id) } catch let e as Engine.Failure { refusal = e.message }
+held.failThaw = true
+check(code { _ = try hc.refused(refusal) } == Engine.storage && hc.current != nil && hc.refusals.isEmpty, "coins that can't be freed while the phone is locked")
+held.failThaw = false
+check(try hc.refused(refusal) && held.reserved.isEmpty && hc.refusals.count == 1, "are freed later")
 func relayed(_ m: String, _ code: Int) -> Engine.Failure { ZephyrEngine.relayFailure(Engine.Failure(message: m, code: code)) }
 check(relayed("transaction ab was relayed, but recording that failed: disk", Engine.storage).uncertain, "sent but not saved is uncertain")
 check(relayed("Unexpected answer from the wallet engine", 0).uncertain, "an unreadable relay answer is uncertain")

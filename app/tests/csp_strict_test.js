@@ -55,6 +55,7 @@ box.innerHTML =
   '<button id="f" onclick="selectFiat(\'EUR\')">EUR</button>' +
   '<button id="p" onclick="changeTxPage(-1)">prev</button>' +
   '<button id="h" onclick="histSub(\'ZSD\')">ZSD</button>' +
+  '<div id="hb" onclick="histBad()">Show failed (1)</div>' +
   '<div class="tr" id="row" onclick="expandTx(this)"><span id="in">x</span>' +
   '<button id="cp" onclick="copyTxidFromRow(event)">copy</button></div>' +
   '<button id="bad1" onclick="wipeWallet()">x</button>' +
@@ -64,6 +65,7 @@ const click = (id) => { logC.length = 0; C.window.document.getElementById(id).di
 ok(click('f') === 'selectFiat("EUR")', 'selectFiat(\'EUR\')');
 ok(click('p') === 'changeTxPage(-1)', 'changeTxPage(-1)');
 ok(click('h') === 'histSub("ZSD")', 'histSub(\'ZSD\')');
+ok(click('hb') === 'histBad()', 'histBad()');
 ok(click('in') === 'expandTx(<row>)', 'click inside a row expands it (this = row): ' + logC.join(' '));
 ok(click('cp') === 'copyTxidFromRow(Event)', 'copy button stops the row from toggling: ' + logC.join(' '));
 ok(click('bad1') === '', 'a function outside the list is not called');

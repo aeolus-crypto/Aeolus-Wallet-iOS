@@ -4,6 +4,7 @@ import Foundation
 protocol JoinEngine: AnyObject {
     func coins() throws -> [[String: Any]]
     func freeze(_ keyImage: String, _ on: Bool) throws
+    func abandon(_ txid: String) throws
     func prepareJoin(asset: String, amount: UInt64?) throws -> ZephyrEngine.Prepared
     func discard(_ id: String)
 }
@@ -17,7 +18,18 @@ extension ZephyrEngine: JoinEngine {}
 /// The engine picks the coins itself: one that covers the amount if there is one, else the largest first. Big coins
 /// are frozen while a batch is built and thawed right after. A freeze is saved in the wallet file, so a flag
 /// remembers it in case the app is killed in between; see `thawLeftovers`.
+///
+/// A node refuses a transaction when more than a fifth of its decoys repeat (Monero's tx sanity check). That happens
+/// with many coins of an asset that few people use, such as ZRS. The batches then get smaller; see `refused`.
 final class CoinCombiner {
+    /// The node refuses even the smallest batches.
+    struct TooFew: LocalizedError {
+        let asset: String
+        var errorDescription: String? {
+            "Too few \(asset) coins on the network to mix yours with right now. Your coins are safe, try again later"
+        }
+    }
+
     /// One transaction holds 144 coins.
     private static let maxCoins = 144, batch = 120
     private static let frozenKey = "aeolus.combine.frozen"
@@ -26,15 +38,17 @@ final class CoinCombiner {
     let asset: String
     let id = String(UInt64(Date().timeIntervalSince1970 * 1000), radix: 16)
     private let prefs: UserDefaults
-    private var size = CoinCombiner.batch
+    private var size = CoinCombiner.batch, lastTries = 3
+    private var resized = false
     private var limit: UInt64?              // coins from this amount on are left alone; nil = join everything
-    private var feePerCoin: UInt64?         // of the first batch, the one that was confirmed
+    private var feePerCoin: UInt64?, firstFee: UInt64 = 0     // of the first batch, the one that was confirmed
 
     private(set) var current: ZephyrEngine.Prepared?    // built, not sent
     private(set) var coins = 0, batches = 0             // the whole job, estimated at the start
     private(set) var sent = 0, joined = 0
     private(set) var fees: UInt64 = 0
-    private(set) var hashes: [String] = []
+    private(set) var hashes: [String] = [], refusals: [String] = []     // sent, and refused by the node
+    var refusal: String?                    // the node's answer, while the phone is locked and the coins can't be freed
     var failures = 0
     var running = false
 
@@ -65,24 +79,31 @@ final class CoinCombiner {
                 big.append(k)
             } else { small.append(a) }
         }
-        if small.count < (sent == 0 ? 2 : 10) { return false }
+        if small.count < (sent == 0 || size < Self.batch ? 2 : 10) { return false }
         small.sort()
         if coins == 0 {
             coins = small.count
             batches = coins <= Self.maxCoins ? 1 : (coins + size - 1) / size
         }
+        if resized { batches = sent + (small.count + size - 1) / size }
+        resized = false
         var amount: UInt64?                 // nil = everything that is not frozen
-        if small.count > Self.maxCoins || size < Self.batch {
+        if small.count > (size == Self.batch ? Self.maxCoins : size) {
             let s = small.suffix(size).reduce(0, +)
-            amount = s - s / 100            // room for the fee
+            let rest = s - small[small.count - 1]       // more than the largest coin, or that one alone would do
+            amount = s - min(s / 100, rest / 2)         // room for the fee
         }
         let p = try withFrozen(big) { try engine.prepareJoin(asset: asset, amount: amount) }
         let each = p.fee / UInt64(max(1, p.inputs))
-        if each > (feePerCoin ?? each) * 3 {
+        if feePerCoin == nil { feePerCoin = each; firstFee = p.fee }
+        if each > (feePerCoin ?? each) * 3 && p.fee > firstFee {
             engine.discard(p.id)
             throw Engine.Failure(message: "The network fee went up a lot, so combining stopped")
         }
-        if feePerCoin == nil { feePerCoin = each }
+        if p.inputs < 2 {                   // nothing would get bigger
+            engine.discard(p.id)
+            return false
+        }
         current = p
         return true
     }
@@ -107,6 +128,27 @@ final class CoinCombiner {
         sent += 1
         failures = 0
         current = nil
+    }
+
+    /// The node refused the current batch before taking it in, because its decoys repeat too much. Frees its coins, so
+    /// that the next batch can be smaller. False if this is about something else.
+    func refused(_ why: String) throws -> Bool {
+        // With more than one transaction the id could be that of one that was sent.
+        guard let p = current, p.count == 1, why.contains("anity check failed"),
+              let id = why.range(of: "\\b[0-9a-f]{64}\\b", options: .regularExpression) else { return false }
+        let txid = String(why[id])
+        try engine.abandon(txid)
+        refusals.append(txid)
+        refusal = nil
+        let used = min(size, p.inputs)
+        current = nil
+        if used <= 2 {
+            lastTries -= 1
+            if lastTries == 0 { throw TooFew(asset: asset) }
+        }
+        size = max(2, used / 2)
+        resized = true
+        return true
     }
 
     func drop() {
