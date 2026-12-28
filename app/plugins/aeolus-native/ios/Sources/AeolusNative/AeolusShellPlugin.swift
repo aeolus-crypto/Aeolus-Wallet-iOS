@@ -67,7 +67,6 @@ public class AeolusShellPlugin: CAPPlugin, CAPBridgedPlugin {
             sendBioSupported: function(){ return st.a; },
             needsPinUnlock: function(){ return !st.s; },
             copySensitive: function(t){ if (!t) return false; post({ cmd: 'copySensitive', text: String(t) }); return true; },
-            // Deleting the wallet has removed the switch by now, a rescan has not.
             clearWalletCache: function(){
               var bg = false;
               try{ bg = localStorage.getItem('zw_bg_sync2') === '1'; }catch(e){}
@@ -100,7 +99,6 @@ public class AeolusShellPlugin: CAPPlugin, CAPBridgedPlugin {
             '#bnav{padding-bottom:calc(8px + ' + b + ')}' +
             '#page-home,#page-history,#page-settings,#page-node,#page-swap{bottom:0;padding-bottom:calc(56px + ' + b + ')}' +
             '#send-confirm-modal{padding-top:calc(24px + ' + t + ') !important;padding-bottom:calc(24px + ' + b + ') !important}' +
-            // confirm screen with the PIN pad: everything down to Cancel fits without scrolling
             '@media (max-height:880px){#send-confirm-modal{padding-top:calc(10px + ' + t + ') !important;padding-bottom:calc(10px + ' + b + ') !important}' +
             '#send-confirm-modal>div{padding:16px 22px !important}#sc-keypad{gap:8px}#sc-keypad .pk{padding:10px 0}#sc-keypad~button{margin-top:0 !important}}' +
             '@media (max-height:700px){#send-confirm-modal>div{padding:10px 22px 4px !important}#sc-sub{margin-bottom:8px !important;line-height:1.3 !important}' +
@@ -181,7 +179,6 @@ public class AeolusShellPlugin: CAPPlugin, CAPBridgedPlugin {
               let body = message.body as? [String: Any], let cmd = body["cmd"] as? String else { return }
         switch cmd {
         case "pageLoaded":
-            // The script's own values date from the app start; the page may have been reloaded since.
             refreshBio()
             bridge?.webView?.evaluateJavaScript(
                 "try{window.__aeolusSetStored(\(WalletStore().hasWallet))}catch(e){}", completionHandler: nil)
@@ -259,7 +256,6 @@ public class AeolusShellPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc private func resignActive() { inactive = true; updateCover() }
-    /// Face ID may have been allowed or blocked in iOS Settings meanwhile.
     @objc private func becomeActive() { inactive = false; updateCover(); refreshBio() }
     @objc private func captureChanged() { updateCover() }
 

@@ -39,7 +39,6 @@ enum BgState {
         get { d.stringArray(forKey: kOwn) ?? [] }
         set { d.set(newValue, forKey: kOwn) }
     }
-    /// Each watch wallet has a file of its own, so a run that still uses the old one can't bring it back.
     static var watchFile: String? {
         get { d.string(forKey: kWatch) }
         set { d.set(newValue, forKey: kWatch) }
@@ -101,7 +100,6 @@ final class WatchStore {
 
     func url(_ name: String) -> URL { dir.appendingPathComponent(name) }
 
-    /// The current watch wallet, if its file is there.
     var file: URL? {
         guard let n = BgState.watchFile, FileManager.default.fileExists(atPath: url(n).path) else { return nil }
         return url(n)
@@ -156,7 +154,6 @@ final class SyncStopper: @unchecked Sendable {
     }
 }
 
-// A BGTask must be completed exactly once.
 final class RunOnce: @unchecked Sendable {
     private let lock = NSLock()
     private var done = false
@@ -232,7 +229,6 @@ public enum AeolusBackground {
         }
     }
 
-    /// After a combine: with Background Sync off, nothing else needs the app awake.
     static func releaseKeepAlive() {
         if !(BgState.enabled && BgState.alerts) { KeepAlive.shared.stop() }
     }
@@ -368,8 +364,6 @@ public enum AeolusBackground {
         }
     }
 
-    /// Own sends since the app started, so that one still unconfirmed when Background Sync is switched on is not
-    /// taken for a payment: the watch wallet only sees its change arrive. Wallet queue only.
     private static var sessionOwn: [String] = []
 
     static func recordOwn(_ hashes: [String]) {
@@ -389,7 +383,6 @@ public enum AeolusBackground {
         BgState.own = []
     }
 
-    /// After a rescan that rebuilds the wallet: the watch wallet is made again when the wallet opens.
     static func resume(alerts: Bool) {
         BgState.alerts = alerts
         BgState.enabled = true
@@ -537,7 +530,7 @@ public enum AeolusBackground {
         defer {
             stopper.detach()
             h.close()
-            if BgState.watchFile != file.lastPathComponent { WalletStore.delete(file) }   // replaced or wiped meanwhile
+            if BgState.watchFile != file.lastPathComponent { WalletStore.delete(file) }
         }
         guard stopper.attach(h) else { return true }
 
@@ -574,7 +567,6 @@ public enum AeolusBackground {
         let combining = KeepAlive.shared.hold
         if var txs = try? h.history() {
             txCount = txs.count
-            // A batch being sent right now is not in the own list yet and would look like a payment.
             if combining { txs.removeAll { ($0["inPool"] as? Bool) == true } }
             fresh = PaymentFilter.newPayments(txs: txs, seen: BgState.seen, own: Set(BgState.own),
                                               notifyFrom: BgState.notifyFrom)

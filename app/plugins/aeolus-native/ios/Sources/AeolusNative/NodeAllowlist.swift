@@ -1,6 +1,5 @@
 import Foundation
 
-// Keep in sync with BUILTIN_NODES in index.html.
 enum NodeAllowlist {
     static let hosts: Set<String> = [
         "node.lateo.dev", "remote-node.zephyrprotocol.com", "nodes.hashvault.pro",
@@ -34,7 +33,6 @@ enum NodeAllowlist {
     }
 }
 
-// Never follow a redirect: it could leave the allowlist.
 final class NoRedirects: NSObject, URLSessionTaskDelegate {
     static let shared = NoRedirects()
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,

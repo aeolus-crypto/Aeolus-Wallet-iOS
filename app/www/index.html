@@ -1000,7 +1000,7 @@ const STORAGE_KEYS = {
 };
 let W = {
   wallet: null, pin: null,
-  nodeUrl: 'https://node.lateo.dev:443', // default node: Lateo SSL (failover prefers HTTPS first)
+  nodeUrl: 'https://node.lateo.dev:443',
   balances: { ZPH:0, ZSD:0, ZRS:0, ZYS:0 },
   lockedBals: { ZPH:0, ZSD:0, ZRS:0, ZYS:0 },
   prices:   { ZPH:0, ZSD:1.00, ZRS:0, ZYS:1.00 },
@@ -1019,7 +1019,7 @@ var _syncIntervalOptions = [
 ];
 var _syncIntervalIdx = 0;
 var _bgSyncEnabled = false;
-var _payAlertsOn = true;   // Payment Alerts (zw_pay_alerts: '0' = off). Only matters with Background Sync on.
+var _payAlertsOn = true;
 function cycleSyncInterval(){
   _syncIntervalIdx = (_syncIntervalIdx + 1) % _syncIntervalOptions.length;
   _syncIntervalMs = _syncIntervalOptions[_syncIntervalIdx].ms;
@@ -1189,7 +1189,7 @@ function _buildDebugLog(){
   }
   return info;
 }
-var AEOLUS_BUILD = 'v1.3.2 (2026-12-27, engine 0.9.5)';
+var AEOLUS_BUILD = 'v1.3.2 (2026-12-28, engine 0.9.5)';
 async function emailDebugLog(){
   var info = _buildDebugLog();
   var bgSection = '';
@@ -1965,7 +1965,7 @@ function isWeakPin(v){
   if(/^(\d{2,4})\1+$/.test(v)) return true;
   return false;
 }
-var _setupMode = 'pin6'; // 'pin6' | 'pin8' (numeric only)
+var _setupMode = 'pin6';
 function _modeLen(m){ return m==='pin8' ? 8 : 6; }
 function _showDots(prefix, L){ for(var i=0;i<8;i++){ var x=document.getElementById(prefix+i); if(x) x.style.display = i<L ? '' : 'none'; } }
 function goSetupPin(){
@@ -2477,7 +2477,6 @@ function _setPendTot(k, tot){
   var o = _pendTots(); if(tot == null) delete o[k]; else o[k] = {tot: Math.max(0, tot), ts: Date.now()};
   try{ localStorage.setItem(_PTOT_KEY, JSON.stringify(o)); }catch(e){}
 }
-// Combined coins on their way back to this wallet. The wallet leaves them out of its total until they are in a block.
 function _combineComing(k){
   var m = _combineIndex(), sum = 0;
   (W.transactions || []).forEach(function(t){ if(t && t.type === 'out' && t.asset === k && t.confirmed === false && !t.failed && m[t.txid] && !m[t.txid].x) sum += _numSafe(t.amount); });
@@ -2623,12 +2622,12 @@ function buildQR(){
   }
 }
 const BUILTIN_NODES = [
-  {name:'Lateo SSL',         url:'https://node.lateo.dev:443'},          // default
+  {name:'Lateo SSL',         url:'https://node.lateo.dev:443'},
   {name:'Lateo HTTP',        url:'http://node.lateo.dev:80'},
   {name:'Zephyr Protocol',   url:'http://remote-node.zephyrprotocol.com:17767', alt:'https://remote-node.zephyrprotocol.com:17767'},
   {name:'HashVault',         url:'http://nodes.hashvault.pro:17767',            alt:'https://nodes.hashvault.pro:17767'},
-  {name:'Aeolus.Onion',      url:'http://aeolusapp73rry66dbykwbigrkxtreexlqckguc3n5ityz2znnrrlqyd.onion:17767', tor:true},   // Tor hidden service
-  {name:'Zephyr RPC.Onion',  url:'http://rpczephyrj4jgtume264l4r5unjgwwoa3oev73vcmy5rczkniqrn7gad.onion', tor:true},   // Tor hidden service, port 80
+  {name:'Aeolus.Onion',      url:'http://aeolusapp73rry66dbykwbigrkxtreexlqckguc3n5ityz2znnrrlqyd.onion:17767', tor:true},
+  {name:'Zephyr RPC.Onion',  url:'http://rpczephyrj4jgtume264l4r5unjgwwoa3oev73vcmy5rczkniqrn7gad.onion', tor:true},
 ];
 function isBuiltinNode(url){
   return BUILTIN_NODES.some(function(n){ return n.url===url || n.alt===url; });
@@ -2832,6 +2831,7 @@ function setSyncBlocks(cur, tip){
 function setNet(s, msg){
   if(_daemonUnsynced && s === 'ok'){ s = 'warn'; msg = 'Node syncing…'; }
   if(!_daemonUnsynced && s !== 'ok' && s !== 'err' && s !== 'warn' && _syncTipN > 0 && (_syncTipN - _syncCurN) <= 2){ s = 'ok'; msg = 'Synced'; }
+  if(_cmbRun && s === 'sync') msg = 'Combining coins…';
   _netState = s; _netMsg = msg;
   var dotClass = 'nd ' + (s === 'ok' ? 'nok' : s === 'err' ? 'nerr' : 'nsync');
   var d = document.getElementById('netdot');
@@ -3088,6 +3088,7 @@ var _lastSyncProgressAt = 0, _refreshBusy = false, _syncWatchdog = null;
 var _SYNC_STALL_MS = 120000;
 async function refreshSync(reason){
   if(_refreshBusy || _locked || !W.wallet) return;
+  if(_cmbRun && (reason === 'online' || reason === 'resume')) return;
   _refreshBusy = true;
   try{
     console.warn('[SYNC] refresh (' + reason + ') at block ' + W.scanHeight);
@@ -3309,7 +3310,7 @@ function amtClean(el, maxDec){
   if(v !== el.value) el.value = v;
 }
 var _scBuf='', _scBusy=false;
-var _scPrep = null;      // {state:'busy'|'ready'|'error', token, fee:BigInt, amount:BigInt, at, ttl}
+var _scPrep = null;
 var _scPrepGen = 0;
 var _sendMax = null;
 function _atomsFmt(b, dp){ return fromAtoms(String(b)).toFixed(dp == null ? 6 : dp); }
@@ -3343,7 +3344,7 @@ function _isUncertainRelayErr(e){
   var m = String((e && e.message) || e || '').toLowerCase();
   return m === 'timeout' || m.includes('timed out') || m.includes('timeout') ||
          m.includes('network') || m.includes('connection') || m.includes('reset') ||
-         m.includes('eof') || m.includes('broken pipe') || m.includes('uncertain') || m.includes('was relayed');   // sent, but not saved
+         m.includes('eof') || m.includes('broken pipe') || m.includes('uncertain') || m.includes('was relayed');
 }
 async function _verifyPostRelayError(err, optTx, asset, amt, prep){
   try{
@@ -4062,7 +4063,7 @@ async function refreshSentTxStatus(){
   var changed=false;
   pend.forEach(function(t){
     var w = meta.byHash[t.txid];
-    if(!w) return;                                   // wallet hasn't seen it yet — leave pending
+    if(!w) return;
     var h = Number(w.height || 0);
     if(w.confirmed && h > 0){
       if(t.height!==h){ t.height=h; changed=true; }
@@ -4085,7 +4086,7 @@ function startSyncUI(){
   }
 }
 async function syncNow(){
-  if(_syncing){ toast('Syncing...'); return; }
+  if(_syncing){ if(!_cmbRun) toast('Syncing...'); return; }
   _syncAbort = false;
   _syncFailCount = 0;
   startSyncUI();
@@ -4296,7 +4297,7 @@ function _qrScanLoop(){
           handleQrResult(code.data);
           return;
         }
-      }catch(e){ /* frame not ready */ }
+      }catch(e){  }
     }
   }
   qrAnimFrame = requestAnimationFrame(_qrScanLoop);
@@ -4570,7 +4571,7 @@ function changeTxPage(dir) {
   if(scroll) scroll.scrollTop = 0;
 }
 var _hMain = 'all', _hSub = null, _hBad = false;
-function _badCombine(t){ return t.kind === 'combine' && t.status === 'failed'; }      // nothing happened: only listed after "Show failed"
+function _badCombine(t){ return t.kind === 'combine' && t.status === 'failed'; }
 function histBad(){ _hBad = !_hBad; renderAllTxs(); }
 function _histTk(a){ return a === 'ZPH' ? 'ZPH' : a; }
 function _histItems(){
@@ -4601,7 +4602,7 @@ function _histItems(){
 }
 function getFilteredTxs() {
   var items = _histItems(), cmb = _hMain === 'type' && _hSub === 'combine';
-  items = items.filter(function(t){ return cmb ? t.kind === 'combine' && (_hBad || !_badCombine(t)) : t.kind !== 'combine'; });      // combines have their own list
+  items = items.filter(function(t){ return cmb ? t.kind === 'combine' && (_hBad || !_badCombine(t)) : t.kind !== 'combine'; });
   if(_hMain === 'swap') items = items.filter(function(t){ return t.kind === 'swap'; });
   else if(_hMain === 'type' && !cmb) items = items.filter(function(t){ return t.kind !== 'swap' && t.kind !== 'combine' && (!_hSub || t.type === _hSub); });
   else if(_hMain === 'asset' && _hSub) items = items.filter(function(t){
@@ -5062,7 +5063,7 @@ async function _nativeRescan(h, label){
   navTo('home');
   var _nd = document.getElementById('netdot'); if(_nd) _nd.className = 'nd nsync';
   W.scanHeight = h;
-  if(h === 0) window._intentionalRescan = true;   // keep the "new wallet → jump to tip" logic out of it
+  if(h === 0) window._intentionalRescan = true;
   try{ save(); }catch(e){}
   _netState = 'sync'; _netMsg = 'Rescanning...'; setSyncBlocks(h, 0); updatePillText();
   console.log('[RESCAN] native rescan starting at block ' + h);
@@ -5268,7 +5269,7 @@ function onAppForeground(){
   var shouldLock = !!(_bgTime && elapsed >= threshold);
   _bgTime = 0;
   if(_lockTimer){ clearTimeout(_lockTimer); _lockTimer = null; }
-  if(_lockoutReadFailed) _loadLockout().then(initPinLockUI);   // started while the iPhone was locked: read it again
+  if(_lockoutReadFailed) _loadLockout().then(initPinLockUI);
   if(shouldLock && W.wallet && W._hasPinSet){
     console.log('[LIFECYCLE] Background elapsed '+elapsed+'ms >= '+threshold+'ms — locking immediately');
     lockWallet();
@@ -5377,7 +5378,7 @@ function roundDownSwapAmountStr(raw){
   var frac = ((rounded % ATOMS) / SW_CONV_STEP).toString().padStart(4, '0').replace(/0+$/, '');
   return frac ? (whole.toString() + '.' + frac) : whole.toString();
 }
-var swFrom = 'ZPH', swTo = 'ZSD', swSrc = -1 /* -1 = all addresses, else subaddress index */, _swBusy = false, _swPending = null;
+var swFrom = 'ZPH', swTo = 'ZSD', swSrc = -1 , _swBusy = false, _swPending = null;
 function _swIco(a){
   try{ var el = document.getElementById('b-'+a.toLowerCase()); var im = el.closest('.tr').querySelector('img'); return im ? im.src : ''; }catch(e){ return ''; }
 }
@@ -5624,7 +5625,7 @@ function _combineItem(g, txs){
   var rows = txs.filter(function(t){ return t && t.type === 'out' && g.h.indexOf(t.txid) >= 0; });
   if(!rows.length) return null;
   var failed = g.x ? rows.length : rows.filter(function(t){ return t.failed; }).length;
-  var ok = failed && failed < rows.length ? rows.filter(function(t){ return !t.failed; }) : rows;   // failed ones moved nothing
+  var ok = failed && failed < rows.length ? rows.filter(function(t){ return !t.failed; }) : rows;
   return {kind:'combine', type:'out', asset:rows[0].asset, coins:Number(g.n) || 0, ids:rows.map(function(t){ return String(t.txid); }),
           amount:ok.reduce(function(a,t){ return a + (Number(t.amount) || 0); }, 0), fee:ok.reduce(function(a,t){ return a + (Number(t.fee) || 0); }, 0),
           txid:rows.map(function(t){ return t.txid; }).join(' '), height:Math.max.apply(null, rows.map(function(t){ return Number(t.height) || 0; })),
@@ -5685,7 +5686,7 @@ async function swCombine(){
   try{
     var pr = await _scPrepare(null, true, asset);
     if(!pr || _cmbPending !== q) return;
-    if(pr.inputs < 2){                                // nothing would get bigger: don't spend a fee on it
+    if(pr.inputs < 2){
       closeSendConfirm(false);
       _swStatus('✅ Your ' + tk + ' is already combined. Nothing to do.', 'var(--green)');
       return;
@@ -5706,7 +5707,7 @@ async function _executeCombine(){
   var q = _cmbPending; _cmbPending = null;
   var prep = q && q.prep; _scPrep = null;
   if(!prep || !prep.token || _swBusy || _sending || _locked) return;
-  _setPendTot(q.asset, _owned(q.asset).tot);          // keep showing it until the new coins are in a block
+  _setPendTot(q.asset, _owned(q.asset).tot);
   try{
     var r = await _withTimeout(_zwPlugin().startCombine({token:prep.token}), 60000);
     console.log('[COMBINE] started ' + prep.coins + ' coins of ' + q.asset + ', about ' + prep.batches + ' batches');
@@ -5729,7 +5730,8 @@ function _combineShow(){
   if(!c) return;
   var tk = SW_ASSETS[c.asset].tk;
   _swStatus(c.stopping ? '⏳ Finishing this batch, then stopping…'
-    : '⏳ Combining ' + tk + ': batch ' + Math.min(c.sent + 1, c.batches) + ' of ' + (c.batches > 1 ? 'about ' : '') + c.batches + ' · ' + c.joined.toLocaleString() + ' coins done. You can switch apps, it keeps going. Locking your iPhone pauses it.');
+    : c.waiting ? '⏳ Combining ' + tk + ' is waiting for the connection. ' + c.joined.toLocaleString() + ' coins done. It goes on by itself.'
+    : '⏳ Combining ' + tk + ': batch ' + Math.min(c.sent + 1, c.batches) + ' of ' + (c.batches > 1 ? 'about ' : '') + c.batches + ' · ' + c.joined.toLocaleString() + ' coins done. You can switch apps, it keeps going. Locking your iPhone pauses it. Don\'t swipe it away.');
 }
 function _onCombine(d){
   if(!SW_ASSETS[d.asset]) return;
@@ -5737,11 +5739,13 @@ function _onCombine(d){
   console.log('[COMBINE] ' + d.state + ' batch ' + d.sent + '/' + d.batches + ' coins ' + d.joined + (d.message ? ' · ' + d.message : ''));
   if(d.state === 'unsure') hashes = hashes.concat(String(d.message || '').match(/\b[0-9a-f]{64}\b/g) || []);
   var no = []; try{ no = JSON.parse(d.refused || '[]'); }catch(e){}
-  if(no.length) _combineSet(d.id + '-x', no, 0, true);          // tries the node refused: one "Failed combine" row
+  if(no.length) _combineSet(d.id + '-x', no, 0, true);
   if(hashes.length) _combineSet(d.id, hashes, d.state === 'unsure' && d.batches === 1 ? d.coins : d.joined);
   var c = _cmbRun && _cmbRun.id === d.id ? _cmbRun : (_cmbRun = {id:d.id, asset:d.asset, tot:_owned(d.asset).tot + fromAtoms(d.fees || '0')});
+  c.waiting = d.state === 'waiting';
   c.sent = d.sent; c.batches = d.batches; c.joined = d.joined; c.coins = d.coins;
   if(hashes.length) _setPendTot(d.asset, c.tot - fromAtoms(d.fees || '0'));
+  if(d.state === 'waiting'){ _combineShow(); return; }
   if(d.state === 'batch') _combineShow();
   else {
     _cmbRun = null; _combineShow();

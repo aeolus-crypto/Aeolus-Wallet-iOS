@@ -71,7 +71,6 @@ enum Biometric {
         }
     }
 
-    /// "Use PIN" or Cancel was tapped, as opposed to a face or finger that did not match.
     private static func usePin(_ e: CFError?) -> Bool {
         guard let e else { return false }
         let n = e as Error as NSError
@@ -111,7 +110,6 @@ enum Biometric {
             _ = SecRandomCopyBytes(kSecRandomDefault, challenge.count, &challenge)
             let msg = Data(challenge) as CFData
             var err: Unmanaged<CFError>?
-            // This call shows the Face ID prompt.
             guard let sig = SecKeyCreateSignature(key, .ecdsaSignatureMessageX962SHA256, msg, &err) else {
                 finish(usePin(err?.takeRetainedValue()) ? .cancelled : .failed)
                 return

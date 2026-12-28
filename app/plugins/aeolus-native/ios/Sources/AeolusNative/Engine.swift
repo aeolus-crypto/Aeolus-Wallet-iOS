@@ -5,7 +5,6 @@ enum Engine {
     static let decryption = 9, notFound = 8, storage = 10, daemon = 11
     private static let relayUncertain = 16, partiallyRelayed = 20
 
-    /// `code` is the engine's error number; 0 = not from the engine.
     struct Failure: LocalizedError {
         let message: String
         var code = 0
@@ -35,7 +34,6 @@ enum Engine {
         return (r["valid"] as? Bool ?? false) && r["nettype"] as? String == "mainnet"
     }
 
-    /// Current ZPH price, checked by the engine against the oracle's signature.
     static func signedSpot(node: String) throws -> UInt64 {
         let e = try ZephyrEngine()
         defer { e.close() }
@@ -48,15 +46,13 @@ enum Engine {
     }
 }
 
-/// One wallet of the engine. Calls block and must not run on the main thread; `cancel` may come from any thread.
-/// The engine keeps the wallet file up to date by itself.
 final class ZephyrEngine: @unchecked Sendable {
     struct Prepared {
         let id: String
         var amount: UInt64 = 0, fee: UInt64 = 0
-        var amountOut: UInt64?          // conversions only
+        var amountOut: UInt64?
         var count = 1
-        var inputs = 0                  // coins spent; 0 = not reported
+        var inputs = 0
     }
 
     private let handle: UInt64
@@ -70,8 +66,6 @@ final class ZephyrEngine: @unchecked Sendable {
     }
 
     deinit { zephyr_wallet_destroy(handle) }
-
-    // MARK: calls
 
     private func dispatch(_ method: String, _ params: [String: Any]) throws -> Any {
         var body = try JSONSerialization.data(withJSONObject: params)
@@ -119,8 +113,6 @@ final class ZephyrEngine: @unchecked Sendable {
         zephyr_wallet_destroy(handle)
     }
 
-    // MARK: open
-
     private static func config(_ file: URL) -> [String: Any] { ["network": "mainnet", "wallet_path": file.path] }
 
     private func opened(_ r: [String: Any]) throws {
@@ -132,7 +124,6 @@ final class ZephyrEngine: @unchecked Sendable {
         try opened(object("open", ["config": Self.config(file), "password": password]))
     }
 
-    /// Returns the new seed phrase.
     func create(_ file: URL, password: String) throws -> String {
         let r = try object("create", ["config": Self.config(file), "password": password, "restore_height": 0])
         try opened(r)
@@ -152,8 +143,6 @@ final class ZephyrEngine: @unchecked Sendable {
     func viewKey() throws -> String { try Self.text(object("export_keys"), "private_view_key") }
     func mnemonic() throws -> String { try Self.text(object("export_seed"), "mnemonic") }
 
-    // MARK: node
-
     func setNode(_ url: String, socks: String?) throws {
         let key = url + "|" + (socks ?? "")
         if key == nodeKey { return }
@@ -161,15 +150,12 @@ final class ZephyrEngine: @unchecked Sendable {
         nodeKey = key
     }
 
-    /// Drops the kept-alive connection and sets how long one request may take. Prepared sends are kept.
     func reconnect(_ url: String, socks: String?, timeout: Int) throws {
         _ = try object("set_daemon", ["daemon_url": url, "socks_proxy": socks.map { $0 as Any } ?? NSNull(), "daemon_timeout_secs": timeout])
     }
 
     func sync(maxBlocks: Int) throws -> [String: Any] { try object("sync", ["max_blocks": maxBlocks]) }
     func rescan(from height: UInt64) throws -> [String: Any] { try object("rescan", ["height": height]) }
-
-    // MARK: addresses
 
     func ensureSubaddresses(_ count: Int) throws {
         var have = try list("list_subaddresses", ["major": 0]).count
@@ -179,8 +165,6 @@ final class ZephyrEngine: @unchecked Sendable {
     func createSubaddress(_ label: String) throws -> [String: Any] {
         try object("create_subaddress", ["major": 0, "label": label])
     }
-
-    // MARK: sending. Nothing leaves the phone before relay().
 
     private func prepared(_ method: String, _ params: [String: Any], _ account: Int, _ subaddresses: [Int],
                           check: (inout Prepared, [String: Any]) throws -> Void) throws -> Prepared {
@@ -262,7 +246,6 @@ final class ZephyrEngine: @unchecked Sendable {
         }
     }
 
-    /// Every coin the wallet received, spent ones included.
     func coins() throws -> [[String: Any]] {
         guard let t = try object("incoming_transfers")["transfers"] as? [[String: Any]] else {
             throw Engine.Failure(message: "Unexpected answer from the wallet engine")
@@ -270,13 +253,10 @@ final class ZephyrEngine: @unchecked Sendable {
         return t
     }
 
-    /// A frozen coin is not spent and not counted in the balances. Saved in the wallet file.
     func freeze(_ keyImage: String, _ on: Bool) throws { _ = try object(on ? "freeze" : "thaw", ["key_image": keyImage]) }
 
-    /// Frees the coins of a sent transaction that the node did not take.
     func abandon(_ txid: String) throws { _ = try object("abandon_pending_transfer", ["txid": txid]) }
 
-    /// Sends coins back to this wallet's own address: `amount`, or everything unlocked when nil.
     func prepareJoin(asset: String, amount: UInt64?) throws -> Prepared {
         guard let amount else { return try prepareSweep(asset: asset, to: address, account: 0, subaddresses: []) }
         return try prepareTransfer(asset: asset, to: [(address: address, amount: amount)], account: 0, subaddresses: [])
@@ -293,16 +273,12 @@ final class ZephyrEngine: @unchecked Sendable {
         } catch let e as Engine.Failure { throw Self.relayFailure(e) }
     }
 
-    /// Also uncertain: sent but not saved (the phone was locked meanwhile), and an answer that makes no sense.
     static func relayFailure(_ e: Engine.Failure) -> Engine.Failure {
         guard e.uncertain || e.code == 0 || e.message.contains("was relayed") else { return e }
         return Engine.Failure(message: e.message.hasPrefix("Broadcast status uncertain") ? e.message
                               : "Broadcast status uncertain: " + e.message, code: e.uncertain ? e.code : 16)
     }
 
-    // MARK: records
-
-    /// The engine's history in the shape the page and PaymentFilter use.
     func history() throws -> [[String: Any]] {
         try list("history").map(Self.record)
     }

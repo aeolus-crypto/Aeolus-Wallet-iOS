@@ -17,7 +17,6 @@ final class KeepAlive: NSObject {
     private var runningFlag = false
 
     private var holdFlag = false
-    /// Set while coins are being combined: keeps the app going when minimized, also with Background Sync off.
     var hold: Bool {
         get { flag.lock(); defer { flag.unlock() }; return holdFlag }
         set { flag.lock(); holdFlag = newValue; flag.unlock() }

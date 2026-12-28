@@ -67,7 +67,6 @@ enum TorService {
         return out
     }
 
-    /// The engine's SOCKS proxy for an onion node, waiting up to 90 s for Tor; nil for any other node.
     static func proxy(for url: String, stop: () -> Bool = { false }) throws -> String? {
         guard isOnion(URL(string: url)?.host) else { return nil }
         start()

@@ -1,5 +1,3 @@
-// Runs the wallet engine through Engine.swift in the Simulator. The offline part must pass; the part that
-// needs a public node only reports.
 import Foundation
 
 var failures = 0
@@ -68,7 +66,7 @@ check(record("failed", fee: "1")["failed"] as? Bool == true, "failed record")
 final class FakeCoins: JoinEngine {
     var list: [(k: String, a: UInt64, spent: Bool, frozen: Bool)] = []
     var picked: [String: [Int]] = [:], n = 0, failThaw = false, tooBig = 145
-    var takes = Int.max, reserved: [String: [Int]] = [:]     // the node refuses more coins than this in one transaction
+    var takes = Int.max, reserved: [String: [Int]] = [:]
     func coins() throws -> [[String: Any]] {
         list.map { ["key_image": $0.k, "amount": String($0.a), "asset_type": "ZPH", "spent": $0.spent, "unlocked": true,
                     "frozen": $0.frozen, "subaddr_index": ["major": 0, "minor": 0]] }
@@ -136,7 +134,6 @@ cut.failThaw = false
 try CoinCombiner.thawLeftovers(cut, prefs: prefs)
 check(!cut.list.last!.frozen && !prefs.bool(forKey: "aeolus.combine.frozen"), "and undone later")
 
-/// Runs a whole combine the way combineStep does. `sizes` holds the coins of every batch that was sent.
 func play(_ f: FakeCoins) throws -> (run: CoinCombiner, sizes: [Int], tooFew: Bool) {
     let c = CoinCombiner(engine: f, asset: "ZPH", prefs: prefs)
     var sizes: [Int] = []

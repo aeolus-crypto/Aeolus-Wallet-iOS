@@ -7,7 +7,6 @@ struct Keychain {
 
     func get(_ account: String) -> Data? { try? read(account) }
 
-    /// nil = there is no such item. Throws when it can't be read, e.g. while the phone is locked.
     func read(_ account: String) throws -> Data? {
         let q: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,

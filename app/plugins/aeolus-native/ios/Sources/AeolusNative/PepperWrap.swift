@@ -1,7 +1,6 @@
 import Foundation
 import Security
 
-// Stored as "sew1:" + base64(ECIES ciphertext). A wrapped value that cannot be opened is an error, never "absent".
 enum PepperWrap {
     static let prefix = "sew1:"
     private static let alg = SecKeyAlgorithm.eciesEncryptionCofactorVariableIVX963SHA256AESGCM

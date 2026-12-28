@@ -2,9 +2,6 @@ import Foundation
 import CommonCrypto
 import CryptoKit
 
-// key = PBKDF2-HMAC-SHA256(pin + ":" + pepperB64, salt, iterations, 32 bytes)
-// verifier = "v2$" + iterations + "$" + base64(AES-256-GCM(key, zero nonce, "zephyr_pin_verify"))
-// Must match hashPin in index.html.
 enum NativeAuth {
     static let keychain = Keychain(service: "com.aeolus.wallet.nativeauth")
     static let iterations = 600_000
@@ -77,7 +74,6 @@ enum NativeAuth {
         guard parts.count == 3, let it = Int(parts[1]), it >= minIterations, it <= maxIterations,
               let want = Data(base64Encoded: String(parts[2])),
               let got = try? token(pin: pin, pepperB64: pepper, salt: salt, iterations: it) else { return false }
-        // Constant-time comparison.
         guard got.count == want.count else { return false }
         var diff: UInt8 = 0
         for i in 0..<got.count { diff |= got[got.startIndex + i] ^ want[want.startIndex + i] }
