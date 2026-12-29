@@ -18,7 +18,7 @@ final class CoinCombiner {
         }
     }
 
-    private static let maxCoins = 144, batch = 120
+    private static let maxCoins = 144, batch = 120, firstBatch = 20, kept = 3
     private static let frozenKey = "aeolus.combine.frozen"
 
     let engine: JoinEngine
@@ -35,6 +35,9 @@ final class CoinCombiner {
     private(set) var sent = 0, joined = 0
     private(set) var fees: UInt64 = 0
     private(set) var hashes: [String] = [], refusals: [String] = []
+    private(set) var parts: [String: Int] = [:]
+    private(set) var unsure = 0, unsureInARow = 0, lost = 0
+    private var firstAt: Date?, firstHandled = 0
     var refusal: String?
     var failures = 0
     var failingSince = Date.distantPast
@@ -58,29 +61,31 @@ final class CoinCombiner {
         current = nil
         let all = try engine.coins().filter(usable)
         if coins == 0 { limit = try Self.limit(for: all) }
-        var small: [UInt64] = [], big: [String] = []
+        var small: [UInt64] = [], big: [(key: String, amount: UInt64)] = []
         for c in all {
             let a = try Engine.atoms(c["amount"])
             if let limit, a >= limit {
                 guard let k = c["key_image"] as? String else { throw Engine.Failure(message: "Unexpected answer from the wallet engine") }
-                big.append(k)
+                big.append((k, a))
             } else { small.append(a) }
         }
         if small.count < (sent == 0 || size < Self.batch ? 2 : 10) { return false }
+        big.sort { $0.amount > $1.amount }
+        small += big.dropFirst(Self.kept).map { $0.amount }
         small.sort()
         if coins == 0 {
             coins = small.count
-            batches = coins <= Self.maxCoins ? 1 : (coins + size - 1) / size
+            batches = coins <= Self.maxCoins ? 1 : 1 + (coins - Self.firstBatch + size - 1) / size
         }
         if resized { batches = sent + (small.count + size - 1) / size }
         resized = false
         var amount: UInt64?
         if small.count > (size == Self.batch ? Self.maxCoins : size) {
-            let s = small.suffix(size).reduce(0, +)
-            let rest = s - small[small.count - 1]
-            amount = s - min(s / 100, rest / 2)
+            let take = sent == 0 && size == Self.batch ? Self.firstBatch : size
+            let spare = max(small[small.count - take] / 2, (feePerCoin ?? 0) * UInt64(take + 2))
+            amount = small.suffix(take).reduce(0, +) - spare
         }
-        let p = try withFrozen(big) { try engine.prepareJoin(asset: asset, amount: amount) }
+        let p = try withFrozen(big.prefix(Self.kept).map { $0.key }) { try engine.prepareJoin(asset: asset, amount: amount) }
         let each = p.fee / UInt64(max(1, p.inputs))
         if feePerCoin == nil { feePerCoin = each; firstFee = p.fee }
         if each > (feePerCoin ?? each) * 3 && p.fee > firstFee {
@@ -110,6 +115,8 @@ final class CoinCombiner {
     func relayed(_ txs: [String]) {
         guard let p = current else { return }
         hashes += txs
+        for (i, h) in txs.enumerated() { parts[h] = i == 0 ? p.inputs : 0 }
+        unsureInARow = 0
         joined += p.inputs
         fees += p.fee
         sent += 1
@@ -119,8 +126,7 @@ final class CoinCombiner {
 
     func refused(_ why: String) throws -> Bool {
         guard let p = current, p.count == 1, why.contains("anity check failed"),
-              let id = why.range(of: "\\b[0-9a-f]{64}\\b", options: .regularExpression) else { return false }
-        let txid = String(why[id])
+              let txid = Self.txid(in: why) else { return false }
         try engine.abandon(txid)
         refusals.append(txid)
         refusal = nil
@@ -140,7 +146,41 @@ final class CoinCombiner {
         current = nil
     }
 
-    func forget() { current = nil }
+    func unanswered(_ why: String) {
+        let inputs = current?.inputs ?? 0
+        if let id = Self.txid(in: why) {
+            hashes.append(id)
+            parts[id] = inputs
+        }
+        lost += inputs
+        unsure += 1
+        unsureInARow += 1
+        resized = true
+        current = nil
+    }
+
+    func countSmall() throws -> Int {
+        let all = try engine.coins().filter(usable)
+        guard let most = try Self.limit(for: all) else { return all.count }
+        return try all.filter { try Engine.atoms($0["amount"]) < most }.count
+    }
+
+    var handled: Int { joined + lost }
+
+    func leftMs() -> Int {
+        guard handled > 0 else { return -1 }
+        guard let firstAt else {
+            firstAt = Date()
+            firstHandled = handled
+            return -1
+        }
+        guard handled > firstHandled else { return -1 }
+        return Int(Date().timeIntervalSince(firstAt) * 1000) * max(0, coins - handled) / (handled - firstHandled)
+    }
+
+    private static func txid(in text: String) -> String? {
+        text.range(of: "\\b[0-9a-f]{64}\\b", options: .regularExpression).map { String(text[$0]) }
+    }
 
     private func usable(_ c: [String: Any]) -> Bool {
         c["asset_type"] as? String == asset && c["spent"] as? Bool == false && c["unlocked"] as? Bool == true

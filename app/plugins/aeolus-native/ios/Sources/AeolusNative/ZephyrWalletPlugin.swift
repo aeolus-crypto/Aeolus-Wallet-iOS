@@ -12,7 +12,7 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
         "warmUp", "open", "setDaemon", "setListener", "sync", "stopSyncing", "createKeys", "restoreKeys",
         "createSubaddress", "getPrices", "getTxHistory", "getBalances", "validateAddress", "getReserveInfo",
         "enrollSendPin", "authorizeSend", "prepareTxs", "relayPrepared", "discardPrepared", "rescanWallet",
-        "prepareCombine", "startCombine", "stopCombine", "closeWallet", "wipe", "httpPost", "torStart", "torStatus",
+        "countSmallCoins", "keepScreenOn", "prepareCombine", "startCombine", "stopCombine", "closeWallet", "wipe", "httpPost", "torStart", "torStatus",
         "startBackgroundSync", "stopBackgroundSync", "setPaymentAlerts", "getBgLog"
     ].map { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
 
@@ -33,7 +33,7 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
     private var prepared: ZephyrEngine.Prepared?
     private var preparedAt = Date.distantPast
     private static let preparedTTL: TimeInterval = 180
-    private static let combineOffline: TimeInterval = 3600
+    private static let combineOffline: TimeInterval = 3600, combineTTL: TimeInterval = 1800
     private let liveLock = NSLock()
     private var live: ZephyrEngine?
     private let flags = NSLock()
@@ -57,6 +57,7 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
     private var combine: CoinCombiner?
     private var combineAt = Date.distantPast
     private var combineWaiting: CoinCombiner?
+    private var prepareWaiting: (() -> Void)?
     private let busyQ = DispatchQueue(label: "zw-busy")
 
     private static let syncStepBlocks = 999
@@ -443,6 +444,32 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
         AeolusBackground.recordOwn(parts.filter { $0.count == 64 })
     }
 
+    @objc func countSmallCoins(_ call: CAPPluginCall) {
+        walletQ.async { [self] in
+            do {
+                guard let w = wallet else { throw Engine.Failure(message: "No wallet") }
+                var most = (asset: "ZPH", count: 0)
+                if combine?.running != true {
+                    for asset in Self.v2 {
+                        let n = try CoinCombiner(engine: w, asset: asset).countSmall()
+                        if n > most.count { most = (asset, n) }
+                    }
+                }
+                call.resolve(["asset": most.asset, "count": most.count])
+            } catch {
+                call.reject(Self.msg(error))
+            }
+        }
+    }
+
+    @objc func keepScreenOn(_ call: CAPPluginCall) {
+        let on = call.getBool("on") ?? false
+        DispatchQueue.main.async {
+            UIApplication.shared.isIdleTimerDisabled = on
+            call.resolve(["ok": true])
+        }
+    }
+
     @objc func prepareCombine(_ call: CAPPluginCall) {
         let asset = call.getString("asset") ?? "", node = call.getString("nodeUrl") ?? ""
         NativeAuth.disarm()
@@ -453,19 +480,55 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
                 if combine?.running == true { throw Engine.Failure(message: "Your coins are already being combined") }
                 clearPrepared()
                 try setNodeUrl(node)
-                try useNode(w)
                 let c = CoinCombiner(engine: w, asset: asset)
-                _ = try busy { try c.next() }
-                nodeUsedAt = Date()
-                let p = c.current
-                if p != nil { combine = c; combineAt = Date() }
-                call.resolve(["token": p?.id ?? "none", "fee": String(p?.fee ?? 0), "amount": String(p?.amount ?? 0),
-                              "count": p?.count ?? 0, "inputs": p?.inputs ?? 0, "coins": c.coins, "batches": c.batches,
-                              "ttlMs": Int(Self.preparedTTL * 1000)])
+                combine = c
+                KeepAlive.shared.hold = true
+                prepareFirst(c, call)
             } catch {
                 call.reject(Self.msg(error))
             }
         }
+    }
+
+    private func prepareFirst(_ c: CoinCombiner, _ call: CAPPluginCall, tries: Int = 0) {
+        if sealed && !wiped { return prepareWait(c, call) }
+        do {
+            guard let w = wallet, combine === c, c.engine === w, !wiped else {
+                throw Engine.Failure(message: "This is no longer ready — tap Combine Coins again")
+            }
+            try useNode(w)
+            if tries > 0 { try freshConnection(w, timeout: 180) }
+            _ = try busy { try c.next() }
+            nodeUsedAt = Date()
+            let p = c.current
+            combineAt = Date()
+            if p == nil { combine = nil }
+            releaseHold()
+            call.resolve(["token": p?.id ?? "none", "fee": String(p?.fee ?? 0), "amount": String(p?.amount ?? 0),
+                          "count": p?.count ?? 0, "inputs": p?.inputs ?? 0, "coins": c.coins, "batches": c.batches,
+                          "ttlMs": Int(Self.combineTTL * 1000)])
+        } catch {
+            if sealed && !wiped { return prepareWait(c, call) }
+            if (error as? Engine.Failure)?.code == Engine.daemon, tries < 3, !wiped {
+                BgLog.add("combine: first batch, trying again: \(Engine.message(error))")
+                walletQ.asyncAfter(deadline: .now() + Double(2 * (tries + 1))) { [self] in prepareFirst(c, call, tries: tries + 1) }
+                return
+            }
+            if combine === c { combine = nil }
+            if combine == nil { releaseHold() }
+            call.reject(Self.msg(error))
+        }
+    }
+
+    private func prepareWait(_ c: CoinCombiner, _ call: CAPPluginCall) {
+        BgLog.add("phone locked · combine gets ready after unlocking", dedupe: true)
+        prepareWaiting = { [weak self] in self?.prepareFirst(c, call) }
+        if !sealed { phoneUnlocked() }
+    }
+
+    private func releaseHold() {
+        KeepAlive.shared.hold = false
+        AeolusBackground.releaseKeepAlive()
     }
 
     @objc func startCombine(_ call: CAPPluginCall) {
@@ -479,7 +542,7 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
                 call.reject("This is no longer ready — tap Combine Coins again")
                 return
             }
-            guard Date().timeIntervalSince(combineAt) <= Self.preparedTTL else {
+            guard Date().timeIntervalSince(combineAt) <= Self.combineTTL else {
                 clearPrepared()
                 call.reject("This review expired — tap Combine Coins again")
                 return
@@ -505,6 +568,10 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc private func phoneUnlocked() {
         sealed = false
         walletQ.async { [self] in
+            if let go = prepareWaiting {
+                prepareWaiting = nil
+                go()
+            }
             guard let c = combineWaiting else { return }
             combineWaiting = nil
             BgLog.add("phone unlocked · combine goes on")
@@ -562,9 +629,12 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
             if sealed && !combineStop { c.refusal = why; return combineWait(c) }
             BgLog.add("combine: could not free the refused coins: \(Engine.message(error))")
         }
-        c.forget()
+        c.unanswered(why)
         recordUncertain(why)
-        combineEnd(c, "unsure", why)
+        if c.unsureInARow == 3 { return combineEnd(c, "unsure", why) }
+        BgLog.add("combine: no clear answer for a batch, leaving its coins alone: \(why)")
+        combineEvent(c, "batch")
+        walletQ.async { [self] in combineStep(c) }
     }
 
     private func combineLater(_ c: CoinCombiner, at: Date) {
@@ -575,7 +645,7 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     private func combining(_ address: String) -> Bool {
-        guard let c = combine, let w = wallet, c.running, !wiped, c.engine === w else { return false }
+        guard let c = combine, let w = wallet, !wiped, c.engine === w else { return false }
         return address.isEmpty || address == w.address
     }
 
@@ -597,20 +667,20 @@ public class ZephyrWalletPlugin: CAPPlugin, CAPBridgedPlugin {
     private func combineEnd(_ c: CoinCombiner, _ state: String, _ why: String = "") {
         c.running = false
         if combine === c { combine = nil }
-        KeepAlive.shared.hold = false
+        releaseHold()
         DispatchQueue.main.async { UIApplication.shared.isIdleTimerDisabled = false }
-        AeolusBackground.releaseKeepAlive()
         BgLog.add("combine \(state): \(c.joined) coins in \(c.sent) batches" + (why.isEmpty ? "" : " · " + why))
         combineEvent(c, state, why)
     }
 
     private func combineEvent(_ c: CoinCombiner, _ state: String, _ why: String = "") {
         if wiped { return }
-        func json(_ ids: [String]) -> String {
-            (try? JSONSerialization.data(withJSONObject: ids)).map { String(decoding: $0, as: UTF8.self) } ?? "[]"
+        func json(_ v: Any) -> String {
+            (try? JSONSerialization.data(withJSONObject: v)).map { String(decoding: $0, as: UTF8.self) } ?? "[]"
         }
         emit(["type": "combine", "state": state, "id": c.id, "asset": c.asset, "sent": c.sent, "batches": max(c.batches, c.sent),
               "joined": c.joined, "coins": c.coins, "fees": String(c.fees), "hashes": json(c.hashes),
+              "parts": json(c.parts), "unsure": c.unsure, "handled": c.handled, "leftMs": c.leftMs(),
               "refused": json(c.refusals), "message": why])
     }
 

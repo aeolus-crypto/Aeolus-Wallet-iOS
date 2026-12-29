@@ -66,13 +66,14 @@ check(record("failed", fee: "1")["failed"] as? Bool == true, "failed record")
 final class FakeCoins: JoinEngine {
     var list: [(k: String, a: UInt64, spent: Bool, frozen: Bool)] = []
     var picked: [String: [Int]] = [:], n = 0, failThaw = false, tooBig = 145
-    var takes = Int.max, reserved: [String: [Int]] = [:]
+    var takes = Int.max, freezes = 0, reserved: [String: [Int]] = [:]
     func coins() throws -> [[String: Any]] {
         list.map { ["key_image": $0.k, "amount": String($0.a), "asset_type": "ZPH", "spent": $0.spent, "unlocked": true,
                     "frozen": $0.frozen, "subaddr_index": ["major": 0, "minor": 0]] }
     }
     func freeze(_ k: String, _ on: Bool) throws {
         if failThaw && !on { throw Engine.Failure(message: "locked", code: Engine.storage) }
+        freezes += 1
         for i in list.indices where list[i].k == k { list[i].frozen = on }
     }
     func prepareJoin(asset: String, amount: UInt64?) throws -> ZephyrEngine.Prepared {
@@ -112,10 +113,23 @@ let josef = fakeWallet(5000)
 for (i, a) in [500, 183, 14, 14, 3].enumerated() { josef.list.append((k: "b\(i)", a: UInt64(a) * 1_000_000_000_000, spent: false, frozen: false)) }
 let run = CoinCombiner(engine: josef, asset: "ZPH", prefs: prefs)
 var most = 0
-while try run.next() { most = max(most, run.current!.inputs); run.relayed(try josef.relay(run.current!.id)) }
+while try run.next() { most = max(most, run.current!.inputs); run.relayed(try josef.relay(run.current!.id)); _ = run.leftMs() }
 print("     \(run.coins) coins, estimated \(run.batches) batches, used \(run.sent), up to \(most) coins each")
-check(run.coins == 5000 && run.joined == 5000 && run.sent <= run.batches + 1 && most <= 121, "5,000 small coins combined in batches")
-check(josef.list.suffix(5).allSatisfy { !$0.spent && !$0.frozen }, "big coins untouched and free")
+check(run.coins == 5002 && run.joined == 5002 && run.sent == run.batches && most <= 121, "5,000 small coins combined in batches")
+let left: [UInt64] = [500_000_000_000_000, 183_000_000_000_000, 14_000_000_000_000]
+check(josef.list.filter { !$0.spent }.map { $0.a } == left && josef.list.allSatisfy { !$0.frozen },
+      "the three biggest coins untouched and free")
+check(josef.freezes == 6 * run.sent, "only three coins held back per batch")
+check(run.parts.values.reduce(0, +) == run.joined && run.leftMs() == 0, "every batch counted, no time left")
+let start = fakeWallet(1000), sc = CoinCombiner(engine: start, asset: "ZPH", prefs: prefs)
+check(try sc.countSmall() == 1000, "small coins counted")
+check(try sc.next() && sc.current!.inputs == 20 && sc.batches == 10, "a quick first batch of 20")
+let silent = String(repeating: "b", count: 64)
+sc.unanswered("Broadcast status uncertain: the relay of \(silent) is uncertain (timeout)")
+check(sc.unsure == 1 && sc.lost == 20 && sc.handled == 20 && sc.joined == 0 && sc.parts[silent] == 20 && sc.current == nil, "a batch without an answer is counted apart")
+_ = try sc.next()
+sc.relayed(try start.relay(sc.current!.id))
+check(sc.unsureInARow == 0 && sc.sent == 1 && sc.joined > 0, "and the run goes on")
 check(!prefs.bool(forKey: "aeolus.combine.frozen"), "no leftover flag")
 let few = CoinCombiner(engine: fakeWallet(30), asset: "ZPH", prefs: prefs)
 check(try few.next() && few.batches == 1 && few.current!.inputs == 30, "few coins go in one transaction")
@@ -124,6 +138,8 @@ check(try !one.next(), "a single coin is left alone")
 let tight = fakeWallet(400)
 tight.tooBig = 70
 let half = CoinCombiner(engine: tight, asset: "ZPH", prefs: prefs)
+_ = try half.next()
+half.relayed(try tight.relay(half.current!.id))
 check(try half.next() && half.current!.inputs < 70, "smaller batches when a transaction would be too big")
 let cut = fakeWallet(300)
 cut.list.append((k: "big", a: 500_000_000_000_000, spent: false, frozen: false))
@@ -157,7 +173,7 @@ func uneven(_ takes: Int) -> FakeCoins {
     }
     return f
 }
-for (takes, want, tries) in [(5, [4, 5], 1), (2, [2, 2, 2, 2, 2], 2)] {
+for (takes, want, tries) in [(5, [5, 5], 1), (2, [2, 2, 2, 2, 2], 2)] {
     let f = uneven(takes), x = try play(f)
     check(!x.tooFew && x.sizes == want && x.run.refusals.count == tries && x.run.joined == want.reduce(0, +) && x.run.batches == x.run.sent,
           "node takes \(takes) coins: batches \(x.sizes), \(x.run.refusals.count) refused")

@@ -69,6 +69,8 @@ input[type=number]{-moz-appearance:textfield}
 .sw-row span:first-child{color:var(--muted)}
 .sw-row span:last-child{text-align:right;white-space:nowrap}
 .sw-foot{display:flex;align-items:center;gap:12px;flex-shrink:0;margin-top:auto}
+#cmb-bar{height:6px;border-radius:3px;background:var(--dim);overflow:hidden;margin:6px 0 4px}
+#cmb-bar div{height:100%;background:var(--accent);border-radius:3px;transition:width .4s}
 #sw-status{flex:1;min-width:0;font-size:11.5px;line-height:1.35;color:var(--muted)}
 .sw-prev{flex-shrink:0;height:var(--swh);padding:0 30px;border:none;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font-family:var(--font);font-size:15px;font-weight:600;cursor:pointer;box-shadow:0 4px 20px var(--accent-glow)}
 .lk{display:none;align-items:center;gap:4px;color:var(--yellow);opacity:0.88;font-weight:500;font-size:11px}
@@ -435,6 +437,13 @@ textarea{resize:none;line-height:1.65}
     <div id="home-recent" style="padding:16px 24px 10px">
       <div class="home-h" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h2 style="font-size:16px">Recent</h2><span style="font-size:11px;color:var(--accent);cursor:pointer;text-transform:uppercase;letter-spacing:0.5px" onclick="navTo('history')">See All</span></div>
       <div id="recent-txs"><div style="font-size:13px;color:var(--muted);text-align:center;padding:24px 0">Sync wallet to load transactions</div></div>
+    </div>
+  </div>
+  <div id="cmb-offer" style="display:none;position:absolute;left:16px;right:16px;bottom:96px;z-index:5;background:var(--bg2);border:1.5px solid var(--accent);border-radius:16px;padding:14px 16px">
+    <div id="cmb-offer-text" style="font-size:13px;line-height:1.45"></div>
+    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:12px">
+      <button onclick="combineOfferLater()" style="background:none;border:none;color:var(--muted);font-family:var(--font);font-size:13px;font-weight:700;padding:9px 12px">Not now</button>
+      <button id="cmb-offer-go" onclick="combineOfferGo()" style="background:var(--accent);border:none;border-radius:10px;color:#fff;font-family:var(--font);font-size:13px;font-weight:700;padding:9px 18px"></button>
     </div>
   </div>
 </div>
@@ -969,6 +978,8 @@ const STORAGE_KEYS = {
     'zw_hist_src',
     'zw_hist_legacy',
     'zw_combines',
+    'zw_combine_open',
+    'zw_combine_later',
     'zw_engine_v2',
     'zw_upg_check',
     'zw_bio_pref_set',
@@ -1189,7 +1200,7 @@ function _buildDebugLog(){
   }
   return info;
 }
-var AEOLUS_BUILD = 'v1.3.2 (2026-12-28, engine 0.9.5)';
+var AEOLUS_BUILD = 'v1.3.2 (2026-12-28 fast combine, engine 0.9.5)';
 async function emailDebugLog(){
   var info = _buildDebugLog();
   var bgSection = '';
@@ -1735,6 +1746,13 @@ function onPinUnlocked(){
   if(skel) skel.style.display = 'none';
   enterApp();
   setTimeout(syncNow, 800);
+  if(_cmbBack) setTimeout(function(){
+    _cmbBack = false;
+    if(_locked || _cmbRun || !_cmbWork) return;
+    navTo('swap');
+    swPick('from', _cmbWork.asset);
+    swCombine();
+  }, 300);
 }
 var _NAV_PAGES=new Set(['page-home','page-history','page-settings','page-node','page-swap']);
 function goPage(id){
@@ -3204,6 +3222,7 @@ async function doBlockchainSync(){
             setNet('warn', 'Node syncing…');
           } else {
             setNet('ok','Synced');
+            _combineOffer();
           }
           if(!_syncAbort && !_locked){
             clearTimeout(_nextSyncTimer);
@@ -3369,16 +3388,16 @@ async function _verifyPostRelayError(err, optTx, asset, amt, prep){
   if(_isUncertainRelayErr(err)) return { status: 'uncertain' };
   return { status: 'failed' };
 }
-async function _scPrepare(cfgObj, sweep, combine){
+async function _scPrepare(cfgObj, sweep){
+  _cmbWork = null;
   var gen = ++_scPrepGen;
   _scPrep = {state:'busy'};
   _scFeeRows('Calculating…', '—');
-  _scSetStatus(combine ? 'Getting the first batch ready… this can take a minute.' : 'Building the transaction to get the exact fee…', 'var(--muted)');
+  _scSetStatus('Building the transaction to get the exact fee…', 'var(--muted)');
   _syncAbort = true; clearTimeout(_nextSyncTimer);
   try{
     await pauseSync();
-    var r = combine ? await _withTimeout(_zwPlugin().prepareCombine({asset:combine, nodeUrl:fixNodeUrl(W.nodeUrl || 'https://node.lateo.dev:443')}), 600000)
-                    : await _withTimeout(_wCmd('prepareTxs', {
+    var r = await _withTimeout(_wCmd('prepareTxs', {
       txConfigJson: JSON.stringify(cfgObj),
       nodeUrl: fixNodeUrl(W.nodeUrl || 'https://node.lateo.dev:443'),
       sweep: !!sweep
@@ -3391,7 +3410,7 @@ async function _scPrepare(cfgObj, sweep, combine){
       try{ var _mb = BigInt(String(_mintRaw)); if(_mb > 0n) _mintBig = _mb; }catch(_){}
     }
     _scPrep = {state:'ready', token:r.token, fee:BigInt(r.fee || '0'), amount:BigInt(r.amount || '0'),
-               minted:_mintBig, count:r.count || 1, inputs:Number(r.inputs) || 0, coins:Number(r.coins) || 0, batches:Number(r.batches) || 1, at:Date.now(), ttl:Number(r.ttlMs) || 180000};
+               minted:_mintBig, count:r.count || 1, at:Date.now(), ttl:Number(r.ttlMs) || 180000};
     return _scPrep;
   }catch(e){
     if(gen === _scPrepGen) _scPrep = {state:'error'};
@@ -3499,6 +3518,7 @@ function _scTexts(title, sub, addrLabel){ setText('sc-title', title); setText('s
 function closeSendConfirm(keepPending){
   _scAction = null; _sendBioCb = null; _scBioAsked = -1; _scBioSession++;
   if(!keepPending){
+    if(_cmbPending) _keepScreenOn(false);
     _sendPending = null; _swPending = null; _cmbPending = null;
     _scPrepGen++;
     if(_scPrep){ _discardPrep(); }
@@ -3834,7 +3854,7 @@ function abOpen(targetId){
   if(_locked) return;
   _abTarget = (typeof targetId==='string') ? targetId : null;
   document.getElementById('ab-hint').style.display = _abTarget ? 'block' : 'none';
-  document.getElementById('ab-msg').textContent='';
+  document.getElementById('ab-msg').textContent=''; 
   abRender();
   document.getElementById('sh-book').classList.add('open');
 }
@@ -5132,7 +5152,7 @@ async function doWipe(opts){
   _pepperCache = null; _kdfCache = {};
   curWallet = null; _preGen = null;
   _sendPending = null; _swPending = null; _scAction = null;
-  _cmbPending = null; _cmbRun = null; _combineShow(); _swStatus('');
+  _cmbPending = null; _cmbWork = null; _cmbBack = false; _cmbRun = null; _combineShow(); _swStatus('');
   _scPrep = null; _scPrepGen++; _sendMax = null;
   _nTxMeta = null; _nTxMetaAt = 0; _expandedTxids = {};
   _cpBuf = ''; _cpOld = ''; _cpFirst = ''; _cpPhase = 0; _cpBusy = false;
@@ -5211,6 +5231,8 @@ let _lockTimer = null;
 function lockWallet(){
   if(!W.wallet || !W._hasPinSet) return;
   _locked = true;
+  _combineOfferHide(); _offerAt = 0;
+  _cmbBack = !!_cmbPending;
   console.log('[LIFECYCLE] Locking. scanHeight='+W.scanHeight);
   closeSendConfirm(false);
   closeQrScanner();
@@ -5617,16 +5639,16 @@ async function swPreview(){
     _scSetStatus('❌ '+_spendFailMsg(e && e.message, q.from, {swap:true, src:q.src}), 'var(--coral)');
   }
 }
-var _cmbPending = null, _cmbRun = null, _COMBINE_KEY = 'zw_combines';
+var _cmbPending = null, _cmbWork = null, _cmbBack = false, _cmbClock = null, _cmbRun = null, _COMBINE_KEY = 'zw_combines';
 function _combineList(){ try{ var a = JSON.parse(localStorage.getItem(_COMBINE_KEY) || '[]'); return Array.isArray(a) ? a.filter(function(g){ return g && Array.isArray(g.h); }) : []; }catch(e){ return []; } }
-function _combineSet(id, hashes, coins, refused){ try{ localStorage.setItem(_COMBINE_KEY, JSON.stringify(_combineList().filter(function(g){ return g.id !== id; }).concat([refused ? {id:id, h:hashes, n:0, x:1} : {id:id, h:hashes, n:coins || 0}]).slice(-100))); }catch(e){} }
+function _combineSet(id, hashes, coins, refused, parts){ try{ localStorage.setItem(_COMBINE_KEY, JSON.stringify(_combineList().filter(function(g){ return g.id !== id; }).concat([refused ? {id:id, h:hashes, n:0, x:1} : {id:id, h:hashes, n:coins || 0, p:parts}]).slice(-100))); }catch(e){} }
 function _combineIndex(){ var m = {}; _combineList().forEach(function(g){ g.h.forEach(function(h){ m[h] = g; }); }); return m; }
 function _combineItem(g, txs){
   var rows = txs.filter(function(t){ return t && t.type === 'out' && g.h.indexOf(t.txid) >= 0; });
   if(!rows.length) return null;
   var failed = g.x ? rows.length : rows.filter(function(t){ return t.failed; }).length;
   var ok = failed && failed < rows.length ? rows.filter(function(t){ return !t.failed; }) : rows;
-  return {kind:'combine', type:'out', asset:rows[0].asset, coins:Number(g.n) || 0, ids:rows.map(function(t){ return String(t.txid); }),
+  return {kind:'combine', type:'out', asset:rows[0].asset, coins:g.p ? ok.reduce(function(a,t){ return a + (Number(g.p[t.txid]) || 0); }, 0) : Number(g.n) || 0, made:ok.length, ids:rows.map(function(t){ return String(t.txid); }),
           amount:ok.reduce(function(a,t){ return a + (Number(t.amount) || 0); }, 0), fee:ok.reduce(function(a,t){ return a + (Number(t.fee) || 0); }, 0),
           txid:rows.map(function(t){ return t.txid; }).join(' '), height:Math.max.apply(null, rows.map(function(t){ return Number(t.height) || 0; })),
           timestamp:Math.max.apply(null, rows.map(function(t){ return Number(t.timestamp) || 0; })),
@@ -5637,7 +5659,7 @@ function combineRow(it, expandable){
   var bad = it.status === 'failed';
   var tag = {pending:['PENDING','rgba(251,191,36,0.2)','var(--yellow)'], partial:['PART FAILED','rgba(255,75,75,0.2)','var(--coral)']}[it.status];
   var badge = tag ? '<span style="font-size:9px;background:' + tag[1] + ';color:' + tag[2] + ';border-radius:4px;padding:1px 5px;margin-left:6px;font-weight:700">' + tag[0] + '</span>' : '';
-  var what = bad ? '' : it.coins > 0 ? it.coins.toLocaleString() + ' coins → ' + it.ids.length : 'Coins joined';
+  var what = bad ? '' : it.coins > 0 ? it.coins.toLocaleString() + ' coins → ' + it.made : 'Coins joined';
   var main = '<div style="display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;padding:14px 0">' +
     '<div class="ti" style="background:' + bg + '"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="2.4"><path d="M5 3v4a5 5 0 0 0 5 5h9"/><path d="M5 21v-4a5 5 0 0 1 5-5"/><polyline points="15 8 19 12 15 16"/></svg></div>' +
     '<div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:700;display:flex;align-items:center">' + (bad ? 'Failed combine' : 'Combined') + ' <span style="color:' + color + ';margin-left:5px">' + sym + '</span>' + badge + '</div>' +
@@ -5666,6 +5688,7 @@ async function swCombine(){
   if(_cmbRun){ _combineStop(); return; }
   if(_swBusy || _sending || _locked) return;
   swCloseMenus();
+  _combineOfferHide();
   var asset = swFrom, tk = SW_ASSETS[asset].tk;
   if(!W.wallet || !W.wallet.address){ _swStatus('❌ Wallet not ready', 'var(--coral)'); return; }
   if(!_useWorker || !W.scanHeight){ _swStatus('❌ Please sync first', 'var(--coral)'); return; }
@@ -5673,38 +5696,72 @@ async function swCombine(){
     _swStatus(_lockedOf(asset) > 0.000001 ? '❌ Your ' + tk + ' is still unlocking (≈20 min). Try again after that.' : '❌ No ' + tk + ' to combine', 'var(--coral)');
     return;
   }
-  var q = _cmbPending = { asset:asset, addr:W.wallet.address };
+  if(!_cmbWork || _cmbWork.asset !== asset || _cmbWork.addr !== W.wallet.address || _cmbWork.err || (_cmbWork.prep && Date.now() - _cmbWork.prep.at > _cmbWork.prep.ttl - 60000)){
+    _cmbWork = { asset:asset, addr:W.wallet.address, began:Date.now() };
+    _combinePrepare(_cmbWork);
+  }
+  _combineReview(_cmbWork);
+}
+async function _combinePrepare(q){
+  _syncAbort = true; clearTimeout(_nextSyncTimer);
+  try{
+    await pauseSync();
+    var r = await _withTimeout(_zwPlugin().prepareCombine({asset:q.asset, nodeUrl:fixNodeUrl(W.nodeUrl || 'https://node.lateo.dev:443')}), 3600000);
+    q.prep = {state:'ready', token:r.token, fee:BigInt(r.fee || '0'), amount:BigInt(r.amount || '0'), count:r.count || 1,
+              inputs:Number(r.inputs) || 0, coins:Number(r.coins) || 0, batches:Number(r.batches) || 1, at:Date.now(), ttl:Number(r.ttlMs) || 180000};
+  }catch(e){ q.err = e || new Error('Combine failed'); }
+  if(!_locked){ _syncAbort = false; resumeBackgroundSync(); }
+  if(_cmbPending === q) _combineReady(q);
+}
+function _combineReview(q){
+  var tk = SW_ASSETS[q.asset].tk;
+  _cmbPending = q; _scPrepGen++; _scPrep = {state:'busy'};
   _scTexts('Combine ' + tk + ' Coins', 'Joins your small ' + tk + ' coins into fewer, bigger ones so swaps and sends fit. They go to your own address and lock for about 20 minutes. On the blockchain, this links these coins to one owner.', 'Stays in');
   setText('sc-amt', 'Small ' + tk + ' coins');
   setText('sc-addr', 'This wallet (primary address)');
   setText('sc-auth-label', 'Enter ' + _authNoun() + ' to authorize');
+  _scFeeRows('Calculating…', '—');
   _scBuf = ''; _scBusy = false;
   _showDots('scd', _pinLen()); updDots('sc-dots','scd','');
   _scAction = _executeCombine;
   document.getElementById('send-confirm-modal').style.display = 'flex';
   _scBioShow();
-  try{
-    var pr = await _scPrepare(null, true, asset);
-    if(!pr || _cmbPending !== q) return;
-    if(pr.inputs < 2){
-      closeSendConfirm(false);
-      _swStatus('✅ Your ' + tk + ' is already combined. Nothing to do.', 'var(--green)');
-      return;
-    }
-    q.prep = pr;
-    var many = pr.batches > 1, all = many ? pr.fee * BigInt(pr.coins) / BigInt(pr.inputs) : pr.fee;
-    setText('sc-amt', pr.coins.toLocaleString() + ' coins → ' + (many ? 'about ' + pr.batches : pr.count));
-    _scFeeRows((many ? '≈ ' : '') + _atomsFmt(all) + ' ' + tk, many ? 'about ' + pr.batches : (_balHidden() ? '••••••' : _atomsFmt(pr.amount) + ' ' + tk), many ? 'Batches' : 'You keep');
-    setText('sc-fee-label', many ? 'Network fee (total)' : 'Network fee');
-    _scSetStatus((many ? 'You confirm once. It then runs by itself. Locking your iPhone pauses it. ' : '') + 'The fee may be slightly higher if smaller batches are needed.', 'var(--muted)');
-  }catch(e){
-    if(_cmbPending !== q) return;
+  if(q.prep || q.err){ _combineReady(q); return; }
+  _keepScreenOn(true);
+  _combineClock();
+}
+function _combineClock(){
+  var q = _cmbPending;
+  if(!q || q.prep || q.err) return;
+  var s = Math.floor((Date.now() - q.began) / 1000);
+  _scSetStatus('Getting the first batch ready… ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'), 'var(--muted)');
+  clearTimeout(_cmbClock); _cmbClock = setTimeout(_combineClock, 1000);
+}
+function _keepScreenOn(on){ try{ _zwPlugin().keepScreenOn({on:on}).catch(function(){}); }catch(e){} }
+function _combineReady(q){
+  var pr = q.prep, tk = SW_ASSETS[q.asset].tk;
+  _keepScreenOn(false);
+  if(q.err){
+    _cmbWork = null; _scPrep = {state:'error'};
     _scFeeRows('—', '—', 'You keep');
-    _scSetStatus('❌ ' + _spendFailMsg(e && e.message, asset), 'var(--coral)');
+    _scSetStatus('❌ ' + _spendFailMsg(q.err.message, q.asset), 'var(--coral)');
+    return;
   }
+  if(pr.inputs < 2){
+    _cmbWork = null;
+    closeSendConfirm(false);
+    _swStatus('✅ Your ' + tk + ' is already combined. Nothing to do.', 'var(--green)');
+    return;
+  }
+  _scPrep = pr;
+  var many = pr.batches > 1, all = many ? pr.fee * BigInt(pr.coins) / BigInt(pr.inputs) : pr.fee;
+  setText('sc-amt', pr.coins.toLocaleString() + ' coins → ' + (many ? 'about ' + pr.batches : pr.count));
+  _scFeeRows((many ? '≈ ' : '') + _atomsFmt(all) + ' ' + tk, many ? 'about ' + pr.batches : (_balHidden() ? '••••••' : _atomsFmt(pr.amount) + ' ' + tk), many ? 'Batches' : 'You keep');
+  setText('sc-fee-label', many ? 'Network fee (total)' : 'Network fee');
+  _scSetStatus((many ? 'You confirm once. It then runs by itself. Locking your iPhone pauses it. ' : '') + 'The fee may be slightly higher if smaller batches are needed.', 'var(--muted)');
 }
 async function _executeCombine(){
-  var q = _cmbPending; _cmbPending = null;
+  var q = _cmbPending; _cmbPending = null; _cmbWork = null;
   var prep = q && q.prep; _scPrep = null;
   if(!prep || !prep.token || _swBusy || _sending || _locked) return;
   _setPendTot(q.asset, _owned(q.asset).tot);
@@ -5712,11 +5769,37 @@ async function _executeCombine(){
     var r = await _withTimeout(_zwPlugin().startCombine({token:prep.token}), 60000);
     console.log('[COMBINE] started ' + prep.coins + ' coins of ' + q.asset + ', about ' + prep.batches + ' batches');
     if(!_cmbRun) _cmbRun = {id:r && r.id, asset:q.asset, sent:0, batches:prep.batches, joined:0, coins:prep.coins, tot:_owned(q.asset).tot};
+    localStorage.setItem('zw_combine_open', '1');
     _combineShow();
   }catch(e){
     console.warn('[COMBINE] start failed:', e && e.message);
     _swStatus('❌ ' + _formatWalletError(e && e.message), 'var(--coral)');
   }
+}
+var _offerAt = 0, _offerAsset = '';
+async function _combineOffer(){
+  if(_cmbRun || _locked || Date.now() - _offerAt < 30 * 60000) return;
+  _offerAt = Date.now();
+  var open = localStorage.getItem('zw_combine_open');
+  if(!open && Date.now() - (Number(localStorage.getItem('zw_combine_later')) || 0) < 7 * 86400000) return;
+  var r; try{ r = await _withTimeout(_zwPlugin().countSmallCoins(), 60000); }catch(e){ console.warn('[COMBINE] count failed:', e && e.message); return; }
+  if(_cmbRun || _locked || !SW_ASSETS[r.asset] || r.count < 100) return;
+  _offerAsset = r.asset;
+  setText('cmb-offer-text', (open ? 'Combining stopped early. ' : '') + 'You have ' + r.count.toLocaleString() + ' small ' + SW_ASSETS[r.asset].tk + ' coins. Combining them makes sends and swaps faster.');
+  setText('cmb-offer-go', open ? 'Continue' : 'Combine');
+  document.getElementById('cmb-offer').style.display = 'block';
+}
+function _combineOfferHide(){ document.getElementById('cmb-offer').style.display = 'none'; }
+function combineOfferLater(){
+  localStorage.setItem('zw_combine_later', String(Date.now()));
+  localStorage.removeItem('zw_combine_open');
+  _combineOfferHide();
+}
+function combineOfferGo(){
+  _combineOfferHide();
+  navTo('swap');
+  swPick('from', _offerAsset);
+  swCombine();
 }
 function _combineStop(){
   if(!_cmbRun || _cmbRun.stopping) return;
@@ -5731,28 +5814,43 @@ function _combineShow(){
   var tk = SW_ASSETS[c.asset].tk;
   _swStatus(c.stopping ? '⏳ Finishing this batch, then stopping…'
     : c.waiting ? '⏳ Combining ' + tk + ' is waiting for the connection. ' + c.joined.toLocaleString() + ' coins done. It goes on by itself.'
-    : '⏳ Combining ' + tk + ': batch ' + Math.min(c.sent + 1, c.batches) + ' of ' + (c.batches > 1 ? 'about ' : '') + c.batches + ' · ' + c.joined.toLocaleString() + ' coins done. You can switch apps, it keeps going. Locking your iPhone pauses it. Don\'t swipe it away.');
+    : '⏳ Batch ' + Math.min(c.sent + 1, c.batches) + ' of ' + (c.batches > 1 ? 'about ' : '') + c.batches + '. You can switch apps. Locking your iPhone pauses it, and don\'t swipe it away.');
+  var part = c.coins > 0 ? Math.min(1, (c.handled || 0) / c.coins) : 0, s = document.getElementById('sw-status');
+  var bar = document.createElement('div'), fill = document.createElement('div'), left = document.createElement('div');
+  bar.id = 'cmb-bar'; fill.style.width = (part * 100).toFixed(1) + '%'; left.id = 'cmb-left';
+  bar.appendChild(fill); s.appendChild(bar); s.appendChild(left);
+  _combineLeft();
 }
+function _combineLeft(){
+  var el = document.getElementById('cmb-left'), c = _cmbRun;
+  if(!el || !c) return;
+  var min = Math.max(1, Math.ceil((c.endAt - Date.now()) / 60000)), h = Math.floor(min / 60);
+  el.textContent = Math.floor(100 * Math.min(1, (c.handled || 0) / (c.coins || 1))) + '%' +
+    (!c.endAt || c.waiting || c.stopping ? '' : ' · about ' + (h ? h + ' h ' : '') + (h && !(min % 60) ? '' : min % 60 + ' min ') + 'left');
+}
+setInterval(_combineLeft, 15000);
 function _onCombine(d){
   if(!SW_ASSETS[d.asset]) return;
   var tk = SW_ASSETS[d.asset].tk, hashes = []; try{ hashes = JSON.parse(d.hashes || '[]'); }catch(e){}
   console.log('[COMBINE] ' + d.state + ' batch ' + d.sent + '/' + d.batches + ' coins ' + d.joined + (d.message ? ' · ' + d.message : ''));
-  if(d.state === 'unsure') hashes = hashes.concat(String(d.message || '').match(/\b[0-9a-f]{64}\b/g) || []);
+  var parts = null; try{ parts = JSON.parse(d.parts || 'null'); }catch(e){}
   var no = []; try{ no = JSON.parse(d.refused || '[]'); }catch(e){}
   if(no.length) _combineSet(d.id + '-x', no, 0, true);
-  if(hashes.length) _combineSet(d.id, hashes, d.state === 'unsure' && d.batches === 1 ? d.coins : d.joined);
+  if(hashes.length) _combineSet(d.id, hashes, d.joined, false, parts);
   var c = _cmbRun && _cmbRun.id === d.id ? _cmbRun : (_cmbRun = {id:d.id, asset:d.asset, tot:_owned(d.asset).tot + fromAtoms(d.fees || '0')});
   c.waiting = d.state === 'waiting';
+  c.handled = d.handled; c.endAt = d.leftMs >= 0 ? Date.now() + d.leftMs : 0;
   c.sent = d.sent; c.batches = d.batches; c.joined = d.joined; c.coins = d.coins;
   if(hashes.length) _setPendTot(d.asset, c.tot - fromAtoms(d.fees || '0'));
   if(d.state === 'waiting'){ _combineShow(); return; }
   if(d.state === 'batch') _combineShow();
   else {
     _cmbRun = null; _combineShow();
+    if(d.state === 'done' || d.state === 'stopped') localStorage.removeItem('zw_combine_open');
     var some = d.sent > 0 ? d.joined.toLocaleString() + ' ' + tk + ' coins combined. ' : '';
-    if(d.state === 'done'){ _swStatus('✅ ' + some + 'They unlock in about 20 minutes, then you can swap.', 'var(--green)'); toast('✅ ' + tk + ' coins combined', 4000); }
+    if(d.state === 'done'){ _swStatus('✅ ' + some + 'They unlock in about 20 minutes, then you can swap.' + (d.unsure ? ' ' + (d.unsure > 1 ? d.unsure + ' batches' : 'One batch') + ' got no clear answer. If it didn\'t go through, those coins come back in about 20 minutes.' : ''), 'var(--green)'); toast('✅ ' + tk + ' coins combined', 4000); }
     else if(d.state === 'stopped') _swStatus((some || 'Stopped. ') + 'Tap Combine Coins to do the rest.', 'var(--muted)');
-    else if(d.state === 'unsure') _swStatus('⚠️ ' + some + 'The last batch may still be on its way. Wait about 20 minutes and check History before trying again.', 'var(--yellow)');
+    else if(d.state === 'unsure') _swStatus('⚠️ ' + some + 'The last batches may still be on their way. Wait about 20 minutes and check History before trying again.', 'var(--yellow)');
     else _swStatus('❌ ' + some + _formatWalletError(d.message) + (some ? '. Tap Combine Coins to do the rest.' : ''), 'var(--coral)');
   }
   if(!_locked) _combineRefresh();
