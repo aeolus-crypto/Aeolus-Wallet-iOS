@@ -1200,7 +1200,7 @@ function _buildDebugLog(){
   }
   return info;
 }
-var AEOLUS_BUILD = 'v1.3.2 (2026-12-28 fast combine, engine 0.9.5)';
+var AEOLUS_BUILD = 'v1.3.2 (2027-01-01, engine 0.9.5)';
 async function emailDebugLog(){
   var info = _buildDebugLog();
   var bgSection = '';
@@ -3519,9 +3519,9 @@ function closeSendConfirm(keepPending){
   _scAction = null; _sendBioCb = null; _scBioAsked = -1; _scBioSession++;
   if(!keepPending){
     if(_cmbPending) _keepScreenOn(false);
+    else if(_scPrep) _discardPrep();
     _sendPending = null; _swPending = null; _cmbPending = null;
     _scPrepGen++;
-    if(_scPrep){ _discardPrep(); }
     _scPrep = null;
   }
   _scFeeRows(null, null);
