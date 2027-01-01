@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
-<title>Aeolus Wallet v1.3.2</title>
+<title>Aeolus Wallet v1.4.2</title>
 <meta name="theme-color" content="#080B14">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://api.frankfurter.dev https://open.er-api.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <script src="qrcode.min.js"></script>
@@ -612,7 +612,7 @@ textarea{resize:none;line-height:1.65}
     </div>
     <div class="sp3"></div>
     <div style="font-size:11px;color:var(--muted);text-align:center">Aeolus · ZPH · ZSD · ZRS · ZYS</div>
-    <div id="app-version" style="font-size:11px;color:var(--muted);text-align:center;margin-top:4px">Aeolus Wallet v1.3.2</div>
+    <div id="app-version" style="font-size:11px;color:var(--muted);text-align:center;margin-top:4px">Aeolus Wallet v1.4.2</div>
   </div>
 </div>
 <div class="page hidden" id="page-node">
@@ -733,7 +733,7 @@ textarea{resize:none;line-height:1.65}
     <button class="shx" onclick="closeSheet('sh-fiat')">✕</button>
     <div class="shdl"></div>
     <h2 style="margin-bottom:6px">Display Currency</h2>
-    <div style="font-size:12px;color:var(--muted);margin-bottom:14px">Zephyr prices are in US dollars; other currencies use daily European Central Bank rates.</div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:14px">Zephyr prices are in US dollars. Other currencies use daily rates from the European Central Bank or exchangerate-api.com.</div>
     <div id="fiat-list"></div>
   </div>
 </div>
@@ -1179,7 +1179,7 @@ function _redactTxids(s){
   console.error = function(){ _oE.apply(console,arguments);   cap('ERR',  arguments); };
 })();
 function _buildDebugLog(){
-  var info='=== Aeolus Wallet v1.3.2 Debug (Full) ===\n';
+  var info='=== Aeolus Wallet v1.4.2 Debug (Full) ===\n';
   info+='Time: '+new Date().toISOString()+'\n';
   info+='UA: '+navigator.userAgent.slice(0,150)+'\n';
   info+='Worker: '+(_useWorker?'YES':'NO')+'\n';
@@ -1200,7 +1200,7 @@ function _buildDebugLog(){
   }
   return info;
 }
-var AEOLUS_BUILD = 'v1.3.2 (2027-01-01, engine 0.9.5)';
+var AEOLUS_BUILD = 'v1.4.2 (2027-01-01, engine 0.9.5)';
 async function emailDebugLog(){
   var info = _buildDebugLog();
   var bgSection = '';
@@ -2359,9 +2359,11 @@ function updHome(){
 var FIAT_LIST = [
   ['USD','US Dollar'],['EUR','Euro'],['GBP','British Pound'],['JPY','Japanese Yen'],['CAD','Canadian Dollar'],
   ['AUD','Australian Dollar'],['CHF','Swiss Franc'],['CNY','Chinese Yuan'],['KRW','South Korean Won'],
-  ['INR','Indian Rupee'],['BRL','Brazilian Real'],['MXN','Mexican Peso'],['ARS','Argentine Peso']
+  ['INR','Indian Rupee'],['BRL','Brazilian Real'],['MXN','Mexican Peso'],['ARS','Argentine Peso'],
+  ['COP','Colombian Peso'],['CLP','Chilean Peso'],['UYU','Uruguayan Peso'],['VES','Venezuelan Bolívar'],
+  ['BOB','Bolivian Boliviano'],['PEN','Peruvian Sol']
 ];
-var _FX_ALT = ['ARS'];
+var _FX_ALT = ['ARS','COP','CLP','UYU','VES','BOB','PEN'], _FX_WHOLE = ['JPY','KRW','CLP','COP'];
 var _FIAT_KEY = 'zw_fiat', _FX_KEY = 'zw_fx_cache', _FX_TTL = 6*3600*1000, _FX_MAX_AGE = 7*24*3600*1000, _fxBusy = false;
 function _fiatCodes(){ return FIAT_LIST.map(function(x){ return x[0]; }); }
 function _fiat(){ var c = localStorage.getItem(_FIAT_KEY) || 'USD'; return _fiatCodes().indexOf(c) >= 0 ? c : 'USD'; }
@@ -2377,7 +2379,7 @@ function _shownFiat(){ var c = _fiat(); return _fxRate(c) ? c : 'USD'; }
 function fmtFiat(usd){
   var c = _shownFiat(), v = (Number(usd) || 0) * _fxRate(c);
   if(!isFinite(v)) v = 0;
-  var whole = (c === 'JPY' || c === 'KRW');
+  var whole = _FX_WHOLE.indexOf(c) >= 0;
   try{ return new Intl.NumberFormat(undefined, {style:'currency', currency:c, minimumFractionDigits: whole?0:2, maximumFractionDigits: whole?0:2}).format(v); }
   catch(e){ return c + ' ' + v.toFixed(whole?0:2); }
 }
@@ -2390,7 +2392,7 @@ async function refreshFx(force){
     var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
     var to = setTimeout(function(){ try{ ctl && ctl.abort(); }catch(e){} }, 10000);
     var url = 'https://api.frankfurter.dev/v1/latest?base=USD&symbols=' + _fiatCodes().filter(function(c){ return c !== 'USD' && _FX_ALT.indexOf(c) < 0; }).join(',');
-    var rates = {}, date = '';
+    var rates = {}, date = '', altTs = cache.altTs || cache.ts || 0;
     try{
       var res = await fetch(url, ctl ? {signal: ctl.signal, cache: 'no-store'} : {cache: 'no-store'});
       if(!res.ok) throw new Error('HTTP ' + res.status);
@@ -2407,14 +2409,15 @@ async function refreshFx(force){
         var j2 = await r2.json();
         if(!j2 || j2.result !== 'success') throw new Error('bad reply');
         _FX_ALT.forEach(function(k){ var v = Number((j2.rates || {})[k]); if(isFinite(v) && v > 0 && v < 1e7) rates[k] = v; });
+        altTs = Date.now();
         if(!date && j2.time_last_update_unix) date = new Date(j2.time_last_update_unix * 1000).toISOString().slice(0, 10);
       }catch(e){ console.warn('[FX] alt rates failed:', e && e.message); }
     }
     clearTimeout(to);
     if(!Object.keys(rates).length) throw new Error('no rates');
     var old = _fxCache().rates || {};
-    Object.keys(old).forEach(function(k){ if(!(k in rates) && _FX_ALT.indexOf(k) >= 0) rates[k] = old[k]; });
-    localStorage.setItem(_FX_KEY, JSON.stringify({ts: Date.now(), date: date, rates: rates}));
+    if(Date.now() - altTs < _FX_MAX_AGE) Object.keys(old).forEach(function(k){ if(!(k in rates) && _FX_ALT.indexOf(k) >= 0) rates[k] = old[k]; });
+    localStorage.setItem(_FX_KEY, JSON.stringify({ts: Date.now(), altTs: altTs, date: date, rates: rates}));
     console.log('[FX] rates updated (' + (j.date || '?') + ')');
     try{ updBals(); renderRecentTxs(); renderAllTxs(); updFiatRow(); }catch(e){}
   }catch(e){
@@ -2459,6 +2462,7 @@ function _renderTotCard(){
   var hide = _balHidden(), MASK = '••••••';
   setText('tot-label', 'Total Balance'); setText('tot-sub', '');
   setText('total-bal', hide ? MASK : fmtFiat(_totZeph));
+  _fitTotal();
   setTimeout(_fitHome, 0);
 }
 var _HIDE_KEY = 'zw_hide_bal';
@@ -4535,9 +4539,16 @@ function _fitAssetText(){
   var h = 0; rows.forEach(function(r){ h = Math.max(h, r.getBoundingClientRect().height); });
   rows.forEach(function(r){ r.style.minHeight = h + 'px'; r.style.boxSizing = 'border-box'; });
 }
+function _fitTotal(){
+  var e = document.getElementById('total-bal'); if(!e || !e.clientWidth) return;
+  e.style.removeProperty('font-size');
+  var sz = parseFloat(getComputedStyle(e).fontSize);
+  while(sz > 14 && e.scrollWidth > e.clientWidth) e.style.setProperty('font-size', (--sz) + 'px', 'important');
+}
 function _fitHome(){
   var pg = document.getElementById('page-home'), sc = document.getElementById('home-scroll');
   if(!pg || !sc || pg.classList.contains('hidden')) return;
+  _fitTotal();
   pg.classList.remove('fit1', 'tight', 'fit2');
   try{ _fitAssetText(); }catch(e){}
   var over = function(){ return sc.scrollHeight > sc.clientHeight + 2; };
